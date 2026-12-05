@@ -3,7 +3,7 @@ services:
     image: node:24-alpine
     working_dir: /app
     ports:
-      - '3000:3000'
+      - '127.0.0.1:3000:3000'
     environment:
       - NODE_ENV=development
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}

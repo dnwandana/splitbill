@@ -48,3 +48,16 @@ Dockerfile
 .dockerignore
 docker-compose*.yml
 
+# TLS material (never in the build context or a layer)
+ssl/
+**/*.pem
+**/*.crt
+**/*.key
+
+# Not build inputs
+security-audit/
+docs/
+splitbill-video/
+.superpowers/
+.claude/
+.agents/

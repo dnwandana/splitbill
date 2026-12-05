@@ -34,9 +34,6 @@ ENV NODE_ENV=production
 RUN addgroup --system --gid 1001 nodejs && \
   adduser --system --uid 1001 nuxtjs
 
-# copy production dependencies
-COPY --from=deps /app/node_modules ./node_modules
-
 # copy built application
 COPY --from=builder --chown=nuxtjs:nodejs /app/.output ./.output
 COPY --from=builder --chown=nuxtjs:nodejs /app/package.json ./package.json
