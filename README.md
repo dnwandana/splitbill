@@ -56,7 +56,8 @@ cp .env.example .env
 ```env
 OPENROUTER_API_KEY=your_openrouter_api_key_here
 COMPLETION_MODEL=qwen/qwen3-vl-8b-instruct
-UMAMI_WEBSITE_ID=your_umami_website_id_here
+# Optional. Leave it empty to disable analytics.
+UMAMI_WEBSITE_ID=
 ```
 
 ### Environment Variables
@@ -65,10 +66,12 @@ UMAMI_WEBSITE_ID=your_umami_website_id_here
 | -------------------- | ---------------------------------------------------------------------------------- | -------- |
 | `OPENROUTER_API_KEY`  | API key from [OpenRouter](https://openrouter.ai/).                                          | Yes      |
 | `COMPLETION_MODEL`    | Vision model that supports structured output. Default: `qwen/qwen3-vl-8b-instruct`          | Yes      |
-| `UMAMI_WEBSITE_ID`    | Website ID for Umami analytics (anonymous, cookie-free). Leave empty to disable.            | No       |
+| `UMAMI_WEBSITE_ID`    | Website ID for Umami analytics (anonymous, cookie-free). The build uses it as the default. Leave empty to disable. | No       |
+| `NUXT_PUBLIC_UMAMI_WEBSITE_ID` | Run-time override of `UMAMI_WEBSITE_ID`. An empty value disables Umami. `docker-compose.yml` sets it from `UMAMI_WEBSITE_ID`, so Docker users change nothing. | No       |
 | `RATE_LIMIT_PER_MIN`  | Per-IP `/api/parse` requests allowed per minute. Default: `5`.                              | No       |
 | `RATE_LIMIT_PER_HOUR` | Per-IP `/api/parse` requests allowed per hour. Default: `20`.                               | No       |
-| `TRUST_PROXY`         | Set to `true` only behind a trusted reverse proxy so the limiter reads `X-Forwarded-For`. Unset for direct exposure — XFF is spoofable. (docker-compose sets this for you.) | No       |
+| `PARSE_MAX_INFLIGHT`  | Maximum number of `/api/parse` requests that run at the same time. Other requests get `503` with `Retry-After: 5`. Accepts an integer ≥ 1. Default: `3`. | No       |
+| `TRUST_PROXY`         | Set to `true` only behind a trusted reverse proxy. The limiter then uses the **rightmost** `X-Forwarded-For` entry. The shipped nginx overwrites `X-Forwarded-For` with the client address. Do not set `false` behind nginx: all users then share the bucket of the nginx IP. Leave unset for direct exposure. docker-compose sets `true` by default. | No       |
 
 ### Run Development Server
 
@@ -119,6 +122,16 @@ For production deployments with HTTPS:
 
 3. Start with docker-compose as above
 
+### Security Headers, Limits, and Memory
+
+- **Content-Security-Policy.** The 443 server in `nginx.conf` sends a baseline `Content-Security-Policy` and `Referrer-Policy: strict-origin-when-cross-origin`. The policy allows only the site itself, plus `https://cloud.umami.is` (script) and `https://gateway.umami.is` (connect). It keeps `'unsafe-inline'` for scripts and styles, because Nuxt and `@nuxtjs/color-mode` emit inline scripts.
+- **Add a third-party host.** Add the host to the matching directive (`script-src`, `style-src`, `font-src`, `img-src`, or `connect-src`) in the `add_header Content-Security-Policy` line of `nginx.conf`. Reload nginx. Then open the browser console and make sure that it shows no CSP errors.
+- **Parse limits at the edge.** nginx applies `limit_req` (status 429) to every path that starts with `/api/parse`, and `client_max_body_size 11m`. The app applies its own size check, in-flight cap, and per-IP rate limit.
+- **Smoke check.** `scripts/smoke-parse-admission.sh <base-url>` checks the size limit, the rate limit, and the path spellings of `/api/parse`. It sends only empty forms, so it never calls OpenRouter. Run it against the app directly, not through nginx. Start the app with `TRUST_PROXY=true`, and start a new process for each run.
+- **Memory.** The app container has `mem_limit: 1g` and `NODE_OPTIONS=--max-old-space-size=512`. Under a 1 GiB limit, the default Node heap is about 256 MB, which is too small for three parses at the same time. If you increase `PARSE_MAX_INFLIGHT`, increase both values.
+- **CDN.** The shipped config has no CDN. With a CDN in front of nginx, `$remote_addr` is the CDN edge, so all users share one rate-limit bucket. To fix this, configure the nginx `real_ip` module (`set_real_ip_from` with the CDN address ranges, and `real_ip_header`).
+- **Health check.** The port-80 server answers `GET /healthz` with `200 ok` and does not redirect it to HTTPS. The nginx healthcheck in `docker-compose.yml` uses `http://127.0.0.1/healthz`.
+
 ## Tech Stack
 
 | Category        | Technology                                              |
@@ -136,11 +149,12 @@ For production deployments with HTTPS:
 
 ### Single-Page Application Pattern
 
-SplitBill is intentionally designed as a single-page app with all state, UI, and logic in `src/pages/index.vue`. This architecture is ideal for:
+SplitBill is a single-page wizard with no external store:
 
-- Simple workflow applications
-- Reduced complexity for small teams
-- Easy state management without external stores
+- `src/pages/index.vue` is a thin page shell. It creates the wizard state once with `createSplitBillState()` and provides it.
+- Each step component in `src/components/Step/` gets the state with `useSplitBill()`.
+- `src/composables/useSplitBill.ts` holds the wizard state, the actions, and the split logic.
+- The pure split math is in `src/utils/split.ts`, with unit tests.
 
 ### Background AI Processing
 
@@ -160,16 +174,37 @@ This ensures that someone who ordered a $5 appetizer pays less tax than someone 
 
 ```
 src/
+├── app.vue                          # Root component; adds the Umami script when the id is set
 ├── pages/
-│   └── index.vue                    # Single-page app (all state & UI)
-├── server/
-│   └── api/
-│       └── parse/
-│           └── index.post.ts         # AI receipt parsing endpoint
+│   └── index.vue                    # Page shell that renders the step components
+├── components/
+│   ├── Step/                        # One component for each wizard step
+│   └── Icon/                        # Inline SVG icons
 ├── composables/
-│   └── useAnalytics.ts               # Umami analytics integration
+│   ├── useSplitBill.ts              # Wizard state, actions, and split logic
+│   └── useAnalytics.ts              # Umami analytics integration
+├── server/
+│   ├── api/
+│   │   └── parse/
+│   │       └── index.post.ts        # AI receipt parsing route (admission hook + handler)
+│   └── utils/
+│       ├── parse-admission.ts       # onRequest hook: size check, busy check, rate limit
+│       ├── parse-handler.ts         # Parse handler: capped read, slot, OpenRouter call
+│       ├── parse-limits.ts          # MAX_FILE_BYTES, MAX_REQUEST_BYTES
+│       ├── parse-inflight.ts        # In-flight cap for parses (PARSE_MAX_INFLIGHT)
+│       ├── read-capped-body.ts      # Byte-capped body read and multipart handoff
+│       ├── client-ip.ts             # Rate-limit key (rightmost X-Forwarded-For entry)
+│       ├── client-gone.ts           # Abort signal when the client disconnects
+│       ├── rate-limit.ts            # In-memory sliding-window rate limit
+│       └── receipt.ts               # Receipt schema (zod) with size caps
+├── types/
+│   └── receipt.ts                   # Receipt type
 └── utils/
-    └── currency.ts                   # Locale/currency detection (30+ currencies)
+    ├── currency.ts                  # Locale/currency detection (30+ currencies)
+    ├── split.ts                     # Split and tax math
+    ├── assignments.ts               # Assignment re-index and blank-participant prune
+    ├── parse-error.ts               # Client message for a parse error, by status code
+    └── number-input.ts              # Finite, capped number checks for item and tax edits
 ```
 
 ## Privacy & Security
@@ -180,7 +215,7 @@ SplitBill is designed with privacy as a core principle:
 - **No User Accounts** - No sign-up, login, or personal information required.
 - **No Tracking Cookies** - Umami analytics is completely cookie-free and anonymous.
 - **Receipt Images** - Images are sent to OpenRouter for parsing and not stored afterwards.
-- **Fonts** - Web fonts are loaded from Google Fonts and Fontshare (a third-party request on first paint). This is a deliberate tradeoff vs. the privacy-first positioning; self-hosting is tracked as a future improvement. The production build also fetches Google Fonts at build time (requires network during `nuxt build`).
+- **Fonts** - `@nuxt/fonts` (added by `@nuxt/ui`) self-hosts the web fonts. The page makes no third-party font request. The build still downloads the font files, so `nuxt build` needs network access.
 - **Open Source** - Full transparency into how the application works.
 
 ## Development
