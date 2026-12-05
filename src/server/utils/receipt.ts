@@ -1,19 +1,24 @@
 import { z } from 'zod'
 import type { Receipt } from '../../types/receipt'
+import { MAX_AMOUNT, MAX_QUANTITY } from '../../utils/number-input.ts'
 
+// The caps are far above any real receipt, also in IDR or VND. They stop a
+// runaway model reply. The client edits use the same caps.
 export const receiptSchema = z.object({
-  items: z.array(
-    z.object({
-      name: z.string(),
-      // The model is untrusted input: a garbled vision response could emit
-      // negative or zero costs/quantities that corrupt the split math, so we
-      // reject them here rather than only guarding user edits in the UI.
-      quantity: z.number().positive(),
-      price: z.number().nonnegative()
-    })
-  ),
-  tax: z.number().nonnegative(),
-  total: z.number().nonnegative()
+  items: z
+    .array(
+      z.object({
+        name: z.string().max(200),
+        // The model is untrusted input: a garbled vision response could emit
+        // negative or zero costs/quantities that corrupt the split math, so we
+        // reject them here rather than only guarding user edits in the UI.
+        quantity: z.number().positive().max(MAX_QUANTITY),
+        price: z.number().nonnegative().max(MAX_AMOUNT)
+      })
+    )
+    .max(200),
+  tax: z.number().nonnegative().max(MAX_AMOUNT),
+  total: z.number().nonnegative().max(MAX_AMOUNT)
 })
 
 // compile-time guarantee the schema output matches the shared contract
