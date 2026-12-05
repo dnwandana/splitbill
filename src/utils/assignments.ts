@@ -24,6 +24,31 @@ export function reindexAfterParticipantRemoval(
   return result
 }
 
+// A blank row still counts in computeSplit but drops out of the results.
+export function pruneBlankParticipants(
+  participants: string[],
+  assignments: ItemAssignments
+): { participants: string[]; assignments: ItemAssignments; removed: number[] } {
+  const removed: number[] = []
+  participants.forEach((name, index) => {
+    if (name.trim() === '') removed.push(index)
+  })
+  let nextAssignments: ItemAssignments = {}
+  for (const itemIndexStr of Object.keys(assignments)) {
+    const itemIndex = Number(itemIndexStr)
+    nextAssignments[itemIndex] = { ...assignments[itemIndex] }
+  }
+  for (const index of [...removed].reverse()) {
+    nextAssignments = reindexAfterParticipantRemoval(nextAssignments, index)
+  }
+  const kept = participants.filter((name) => name.trim() !== '')
+  return {
+    participants: kept.length > 0 ? kept : [''],
+    assignments: nextAssignments,
+    removed
+  }
+}
+
 // Reindex assignments after the item at `removedItemIndex` is removed:
 // keep lower item keys, drop the removed one, shift higher item keys down by one.
 export function reindexAfterItemRemoval(
