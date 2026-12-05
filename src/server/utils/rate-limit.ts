@@ -16,9 +16,9 @@ const HOUR = 3_600_000
  * (per-minute + per-hour) sliding window. Mutates `store` in place and
  * prunes this key's timestamps older than one hour.
  *
- * NOTE: this only prunes the key being touched. Keys for IPs that go quiet
- * are reclaimed by `sweepRateLimitStore` (called from the middleware), which
- * is what actually bounds the store by *active* IPs.
+ * NOTE: this only prunes the key being touched. `parseAdmission` reclaims
+ * the keys of quiet IPs with `sweepRateLimitStore`. That sweep bounds the
+ * store by *active* IPs.
  */
 export function consumeRateLimit(
   store: Map<string, number[]>,
@@ -53,9 +53,9 @@ export function consumeRateLimit(
 /**
  * Drops keys whose timestamps have all aged out of the one-hour window and
  * trims surviving keys to their recent timestamps. Bounds the store by the
- * number of *recently active* IPs rather than all IPs ever seen. Call
- * opportunistically (e.g. once the store grows past a threshold) — it is O(N)
- * over the store, so it should not run on every request.
+ * number of *recently active* IPs rather than all IPs ever seen. It is O(N)
+ * over the store. `parseAdmission` calls it only when the store has more
+ * than 10 000 keys, and at most once per 60 s.
  */
 export function sweepRateLimitStore(
   store: Map<string, number[]>,
