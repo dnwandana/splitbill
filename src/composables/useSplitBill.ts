@@ -7,8 +7,16 @@ import { computeSplit, allocateRoundedTotals } from '../utils/split'
 import {
   reindexAfterParticipantRemoval,
   reindexAfterItemRemoval,
-  assignItemToParticipant
+  assignItemToParticipant,
+  pruneBlankParticipants
 } from '../utils/assignments'
+import { parseErrorMessage } from '../utils/parse-error'
+import {
+  MAX_AMOUNT,
+  MAX_QUANTITY,
+  toNonNegativeFinite,
+  toPositiveFinite
+} from '../utils/number-input'
 
 // Types
 interface ParticipantResult {
@@ -283,9 +291,17 @@ export function createSplitBillState(): SplitBillContext {
       })
       parseProgress.value = 'complete'
     } catch (err: unknown) {
-      const errorObj = err as { data?: { message?: string } }
+      const errorObj = err as {
+        status?: number
+        statusCode?: number
+        data?: { message?: unknown }
+      }
+      const serverMessage = errorObj.data?.message
       parseProgress.value = 'error'
-      error.value = errorObj.data?.message || 'Failed to parse receipt'
+      error.value = parseErrorMessage(
+        errorObj.status ?? errorObj.statusCode,
+        typeof serverMessage === 'string' ? serverMessage : undefined
+      )
       analytics.trackError('upload')
     } finally {
       isParsingInBackground.value = false
@@ -385,6 +401,16 @@ export function createSplitBillState(): SplitBillContext {
       return
     }
 
+    const pruned = pruneBlankParticipants(
+      participants.value,
+      itemAssignments.value
+    )
+    participants.value = pruned.participants
+    itemAssignments.value = pruned.assignments
+    if (pruned.removed.length > 0) {
+      selectedParticipantIndex.value = null
+    }
+
     error.value = null
     analytics.trackStepComplete('participants')
     goToStep('review')
@@ -412,8 +438,8 @@ export function createSplitBillState(): SplitBillContext {
 
   const updateItemQuantity = (index: number, quantity: number) => {
     if (receipt.value && receipt.value.items[index]) {
-      const parsedQuantity = parseFloat(String(quantity))
-      if (!isNaN(parsedQuantity) && parsedQuantity > 0) {
+      const parsedQuantity = toPositiveFinite(quantity, MAX_QUANTITY)
+      if (parsedQuantity !== null) {
         receipt.value.items[index].quantity = parsedQuantity
         recalculateTotal()
       }
@@ -422,8 +448,8 @@ export function createSplitBillState(): SplitBillContext {
 
   const updateItemPrice = (index: number, price: number) => {
     if (receipt.value && receipt.value.items[index]) {
-      const parsedPrice = parseFloat(String(price))
-      if (!isNaN(parsedPrice) && parsedPrice >= 0) {
+      const parsedPrice = toNonNegativeFinite(price, MAX_AMOUNT)
+      if (parsedPrice !== null) {
         receipt.value.items[index].price = parsedPrice
         recalculateTotal()
       }
@@ -452,8 +478,8 @@ export function createSplitBillState(): SplitBillContext {
 
   const updateTax = (tax: number) => {
     if (receipt.value) {
-      const parsedTax = parseFloat(String(tax))
-      if (!isNaN(parsedTax) && parsedTax >= 0) {
+      const parsedTax = toNonNegativeFinite(tax, MAX_AMOUNT)
+      if (parsedTax !== null) {
         receipt.value.tax = parsedTax
         recalculateTotal()
       }
