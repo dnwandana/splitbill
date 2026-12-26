@@ -1,69 +1,145 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { computeSplit, allocateRoundedTotals } from './split.ts'
+import {
+  allocateMinor,
+  splitBill
+} from './split.ts'
+import type { BillSplit } from './split.ts'
 import type { Receipt } from '../types/receipt.ts'
 
-const receipt: Receipt = {
+// Nasi for Ana and Ben, Satay for Ben, Tea for all three, Tofu for Chloe.
+const sample: Receipt = {
   items: [
-    { name: 'Pizza', quantity: 1, price: 20 }, // item 0
-    { name: 'Wine', quantity: 2, price: 10 } // item 1, total 20
+    { name: 'Nasi Goreng Special', quantity: 2, price: 45 },
+    { name: 'Chicken Satay', quantity: 1, price: 38 },
+    { name: 'Iced Lemon Tea', quantity: 3, price: 12 },
+    { name: 'Fried Tofu', quantity: 1, price: 24 }
   ],
-  tax: 8,
-  total: 48
+  tax: 18.8,
+  total: 206.8
 }
+const sampleRows = {
+  0: { 0: 1, 1: 1 },
+  1: { 1: 1 },
+  2: { 0: 1, 1: 1, 2: 1 },
+  3: { 2: 1 }
+}
+const totalsOf = (split: BillSplit) => split.people.map((p) => p.total)
+const linesOf = (split: BillSplit) =>
+  split.people.map((p) => p.lines.map((line) => line.amount))
 
-test('single-owner item: full cost to one participant', () => {
-  const assignments = { 0: { 0: 1 } }
-  const result = computeSplit(receipt, 2, assignments)
-  assert.equal(result[0]!.itemsTotal, 20)
-  assert.equal(result[1]!.itemsTotal, 0)
+test('allocateMinor gives the left units to the largest remainders', () => {
+  assert.deepEqual(allocateMinor(100, [1, 1, 1]), [34, 33, 33])
+  assert.deepEqual(allocateMinor(10, [2, 1]), [7, 3])
+  assert.deepEqual(allocateMinor(5, [0, 1, 1]), [0, 3, 2])
+  assert.deepEqual(allocateMinor(0, [0, 0]), [0, 0])
+  assert.deepEqual(allocateMinor(0, []), [])
 })
 
-test('shared item by quantity: proportional split', () => {
-  const assignments = { 1: { 0: 1, 1: 1 } }
-  const result = computeSplit(receipt, 2, assignments)
-  assert.equal(result[0]!.itemsTotal, 10)
-  assert.equal(result[1]!.itemsTotal, 10)
-  assert.equal(result[0]!.items[0]!.sharedWith, 2)
+test('splitBill: the sample receipt', () => {
+  const split = splitBill(sample, 3, sampleRows, 2)
+  assert.deepEqual(totalsOf(split), [62.7, 104.5, 39.6])
+  assert.equal(split.total, 206.8)
+  assert.deepEqual(split.people.map((p) => p.tax), [5.7, 9.5, 3.6])
+  assert.deepEqual(split.people[0], {
+    index: 0,
+    lines: [
+      { itemIndex: 0, name: 'Nasi Goreng Special', weight: 1, totalWeight: 2, amount: 45 },
+      { itemIndex: 2, name: 'Iced Lemon Tea', weight: 1, totalWeight: 3, amount: 12 }
+    ],
+    tax: 5.7,
+    total: 62.7
+  })
 })
 
-test('proportional tax follows item share', () => {
-  const assignments = { 0: { 0: 1 }, 1: { 0: 2 } }
-  const result = computeSplit(receipt, 2, assignments)
-  assert.equal(result[0]!.taxPortion, 8)
-  assert.equal(result[0]!.total, 48)
+const bill = (count: number, price: number, quantity = 1): Receipt => ({
+  items: Array.from({ length: count }, () => ({ name: 'Item', quantity, price })),
+  tax: 0,
+  total: 0
 })
 
-test('zero tax yields zero tax portions', () => {
-  const noTax: Receipt = { ...receipt, tax: 0, total: 40 }
-  const assignments = { 0: { 0: 1 } }
-  const result = computeSplit(noTax, 2, assignments)
-  assert.equal(result[0]!.taxPortion, 0)
+test('splitBill: 3 items of 10.01 for 2 people, USD, no tax', () => {
+  const both = { 0: 1, 1: 1 }
+  const split = splitBill(bill(3, 10.01), 2, { 0: both, 1: both, 2: both }, 2)
+  assert.deepEqual(totalsOf(split), [15.02, 15.01])
+  assert.deepEqual(linesOf(split), [[5.01, 5.01, 5], [5.01, 5, 5]])
+  assert.deepEqual(split.people.map((p) => p.tax), [0, 0])
+  assert.equal(split.total, 30.03)
 })
 
-test('uses full participant index (blank mid-list does not shift)', () => {
-  const assignments = { 0: { 2: 1 } }
-  const result = computeSplit(receipt, 3, assignments)
-  assert.equal(result[0]!.itemsTotal, 0)
-  assert.equal(result[1]!.itemsTotal, 0)
-  assert.equal(result[2]!.itemsTotal, 20)
+test('splitBill: JPY 101 x 3 for 2 people', () => {
+  const split = splitBill(bill(1, 101, 3), 2, { 0: { 0: 1, 1: 1 } }, 0)
+  assert.deepEqual(totalsOf(split), [152, 151])
+  assert.deepEqual(linesOf(split), [[152], [151]])
+  assert.equal(split.total, 303)
 })
 
-test('allocateRoundedTotals: sum of rounded equals rounded sum', () => {
-  const raw = [10.005, 10.005, 9.99] // sum 30.0 -> 3000 cents
-  const out = allocateRoundedTotals(raw)
-  const sumCents = Math.round(out.reduce((s, v) => s + v, 0) * 100)
-  assert.equal(sumCents, 3000)
+test('splitBill: IDR 25,000 x 8 for 3 people', () => {
+  const split = splitBill(bill(1, 25000, 8), 3, { 0: { 0: 1, 1: 1, 2: 1 } }, 0)
+  assert.deepEqual(totalsOf(split), [66667, 66667, 66666])
+  assert.equal(split.total, 200000)
 })
 
-test('allocateRoundedTotals: distributes leftover cent to largest remainder', () => {
-  const raw = [100 / 3, 100 / 3, 100 / 3]
-  const out = allocateRoundedTotals(raw)
-  const sumCents = Math.round(out.reduce((s, v) => s + v, 0) * 100)
-  assert.equal(sumCents, 10000)
+test('splitBill: weights 2 to 1', () => {
+  const split = splitBill(bill(1, 10), 2, { 0: { 0: 2, 1: 1 } }, 2)
+  assert.deepEqual(totalsOf(split), [6.67, 3.33])
+  assert.deepEqual(
+    split.people.map((p) => [p.lines[0]!.weight, p.lines[0]!.totalWeight]),
+    [[2, 3], [1, 3]]
+  )
 })
 
-test('allocateRoundedTotals: already-exact inputs unchanged', () => {
-  const out = allocateRoundedTotals([10, 20, 30])
-  assert.deepEqual(out, [10, 20, 30])
+test('splitBill: a partial assignment counts only the assigned items', () => {
+  const split = splitBill(sample, 3, { 1: { 1: 1 } }, 2)
+  assert.deepEqual(totalsOf(split), [0, 41.8, 0])
+  assert.equal(split.people[1]!.tax, 3.8)
+  assert.deepEqual(split.people[0]!.lines, [])
+  assert.equal(split.total, 41.8)
+})
+
+test('splitBill: a subtotal of 0 gives the tax to nobody', () => {
+  const split = splitBill({ ...bill(1, 0), tax: 5 }, 1, { 0: { 0: 1 } }, 2)
+  assert.equal(split.total, 0)
+  assert.equal(split.people[0]!.tax, 0)
+})
+
+test('splitBill: lines and totals add up for 900 generated bills', () => {
+  let seed = 42
+  const next = (max: number) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648
+    return Math.floor((seed / 2147483648) * max)
+  }
+  for (let run = 0; run < 900; run++) {
+    const digits = [0, 2, 3][run % 3]!
+    const factor = 10 ** digits
+    const people = 1 + next(20)
+    const items = Array.from({ length: 1 + next(12) }, (_, i) => ({
+      name: `Item ${i + 1}`,
+      quantity: 1 + next(5),
+      price: next(100_000) / factor
+    }))
+    const receipt = { items, tax: next(3) * (next(5_000) / factor), total: 0 }
+    const rows: Record<number, Record<number, number>> = {}
+    items.forEach((_, item) => {
+      const row: Record<number, number> = { [next(people)]: 1 + next(99) }
+      for (let k = next(people); k > 0; k--) row[next(people)] = 1 + next(3)
+      rows[item] = row
+    })
+    const split = splitBill(receipt, people, rows, digits)
+    const minor = (amount: number) => Math.round(amount * factor)
+    let sum = 0
+    for (const person of split.people) {
+      const amounts = [...person.lines.map((line) => line.amount), person.tax]
+      assert.ok(amounts.every((amount) => amount >= 0), `run ${run}: negative`)
+      assert.equal(
+        amounts.reduce((s, amount) => s + minor(amount), 0),
+        minor(person.total),
+        `run ${run}: lines of person ${person.index}`
+      )
+      sum += minor(person.total)
+    }
+    const cost = items.reduce((s, i) => s + minor(i.price) * i.quantity, 0)
+    assert.equal(sum, minor(split.total), `run ${run}: people`)
+    if (cost > 0) assert.equal(sum, cost + minor(receipt.tax), `run ${run}: bill`)
+  }
 })

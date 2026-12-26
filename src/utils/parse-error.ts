@@ -1,24 +1,46 @@
-// nginx and a crashed upstream send errors with no JSON body, so the status selects the message.
-const STATUS_MESSAGES: Record<number, string> = {
-  413: 'This image is too large. The limit is 10 MB.',
-  429: 'Too many uploads. Please wait a minute and try again.',
-  502: 'The receipt service is not available. Please try again.',
-  503: 'The receipt service is busy. Please try again in a few seconds.',
-  504: 'The receipt service is not available. Please try again.'
+export type ParseFailureReason =
+  | 'too-large'
+  | 'not-readable'
+  | 'busy'
+  | 'limit'
+  | 'timeout'
+  | 'service'
+  | 'network'
+  | 'other'
+
+const STATUS_REASONS: Record<number, ParseFailureReason> = {
+  413: 'too-large',
+  422: 'not-readable',
+  429: 'limit',
+  502: 'service',
+  503: 'busy',
+  504: 'timeout'
 }
 
-const FALLBACK_MESSAGE = 'Failed to parse receipt'
+/** Returns the reason for a failed parse. No status means that no reply came. */
+export function parseFailureReason(status: number | undefined): ParseFailureReason {
+  if (status === undefined) {
+    return 'network'
+  }
+  return STATUS_REASONS[status] ?? 'other'
+}
 
-/** Returns the message to show for a failed receipt parse. */
-export function parseErrorMessage(
-  status: number | undefined,
-  serverMessage: string | undefined
-): string {
-  if (typeof serverMessage === 'string' && serverMessage.length > 0) {
-    return serverMessage
-  }
-  if (status !== undefined && Object.hasOwn(STATUS_MESSAGES, status)) {
-    return STATUS_MESSAGES[status] as string
-  }
-  return FALLBACK_MESSAGE
+// The text depends only on the reason, so no text from the server gets to the page.
+export const PARSE_FAILURE_MESSAGES: Record<ParseFailureReason, string> = {
+  'too-large':
+    'This photo is too large to send. Take another photo, or enter the items by hand.',
+  'not-readable':
+    'SplitBill cannot read the items on this photo.',
+  busy:
+    'The receipt service is busy. Wait a few seconds before you try again, or enter the items by hand.',
+  limit:
+    'You sent many photos in a short time. Wait a few minutes before you try again, or enter the items by hand.',
+  timeout:
+    'The receipt service did not answer in time. Try again, or enter the items by hand.',
+  service:
+    'The receipt service is not available. Try again, or enter the items by hand.',
+  network:
+    'SplitBill cannot connect to the server. Check your internet connection, and try again.',
+  other:
+    'An unknown error stopped the receipt service. Try again, or enter the items by hand.'
 }

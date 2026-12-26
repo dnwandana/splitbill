@@ -58,6 +58,8 @@ ssl/
 security-audit/
 docs/
 splitbill-video/
+test-results/
+playwright-report/
 .superpowers/
 .claude/
 .agents/

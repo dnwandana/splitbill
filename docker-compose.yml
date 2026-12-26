@@ -10,6 +10,7 @@ services:
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
       - COMPLETION_MODEL=${COMPLETION_MODEL}
       - NUXT_PUBLIC_UMAMI_WEBSITE_ID=${UMAMI_WEBSITE_ID}
+      - NUXT_PUBLIC_UMAMI_DOMAIN=${NUXT_PUBLIC_UMAMI_DOMAIN:-splitbill.wandana.dev}
       - TRUST_PROXY=${TRUST_PROXY:-true}
       - RATE_LIMIT_PER_MIN=${RATE_LIMIT_PER_MIN:-5}
       - RATE_LIMIT_PER_HOUR=${RATE_LIMIT_PER_HOUR:-20}
@@ -25,7 +26,7 @@ services:
       - splitbill-network
 
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
     ports:
       - '80:80'
       - '443:443'

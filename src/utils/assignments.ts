@@ -24,31 +24,6 @@ export function reindexAfterParticipantRemoval(
   return result
 }
 
-// A blank row still counts in computeSplit but drops out of the results.
-export function pruneBlankParticipants(
-  participants: string[],
-  assignments: ItemAssignments
-): { participants: string[]; assignments: ItemAssignments; removed: number[] } {
-  const removed: number[] = []
-  participants.forEach((name, index) => {
-    if (name.trim() === '') removed.push(index)
-  })
-  let nextAssignments: ItemAssignments = {}
-  for (const itemIndexStr of Object.keys(assignments)) {
-    const itemIndex = Number(itemIndexStr)
-    nextAssignments[itemIndex] = { ...assignments[itemIndex] }
-  }
-  for (const index of [...removed].reverse()) {
-    nextAssignments = reindexAfterParticipantRemoval(nextAssignments, index)
-  }
-  const kept = participants.filter((name) => name.trim() !== '')
-  return {
-    participants: kept.length > 0 ? kept : [''],
-    assignments: nextAssignments,
-    removed
-  }
-}
-
 // Reindex assignments after the item at `removedItemIndex` is removed:
 // keep lower item keys, drop the removed one, shift higher item keys down by one.
 export function reindexAfterItemRemoval(
@@ -69,17 +44,73 @@ export function reindexAfterItemRemoval(
   return result
 }
 
-// Assign one unit of an item to a participant, defaulting to quantity 1.
-// Existing quantities are left untouched. Returns a new object.
-export function assignItemToParticipant(
+export const MAX_WEIGHT = 99
+
+// Adds the person with weight 1, or removes the person at any weight.
+export function togglePerson(
   assignments: ItemAssignments,
-  itemIndex: number,
-  participantIndex: number
+  item: number,
+  person: number
 ): ItemAssignments {
-  const itemMap = assignments[itemIndex] ?? {}
-  if (itemMap[participantIndex]) return assignments
-  return {
-    ...assignments,
-    [itemIndex]: { ...itemMap, [participantIndex]: 1 }
+  const row = { ...assignments[item] }
+  if (row[person] === undefined) row[person] = 1
+  else Reflect.deleteProperty(row, person)
+  return { ...assignments, [item]: row }
+}
+
+export function assignEveryone(
+  assignments: ItemAssignments,
+  item: number,
+  peopleCount: number
+): ItemAssignments {
+  const row: Record<number, number> = {}
+  for (let person = 0; person < peopleCount; person++) row[person] = 1
+  return { ...assignments, [item]: row }
+}
+
+export function clearItem(
+  assignments: ItemAssignments,
+  item: number
+): ItemAssignments {
+  return { ...assignments, [item]: {} }
+}
+
+// A minus at weight 1 removes the person, so a weight is never 0.
+export function changeWeight(
+  assignments: ItemAssignments,
+  item: number,
+  person: number,
+  delta: 1 | -1
+): ItemAssignments {
+  const weight = assignments[item]?.[person]
+  if (weight === undefined) return assignments
+  const next = weight + delta
+  if (next < 1) return togglePerson(assignments, item, person)
+  if (next > MAX_WEIGHT) return assignments
+  return { ...assignments, [item]: { ...assignments[item], [person]: next } }
+}
+
+export function splitEqually(
+  assignments: ItemAssignments,
+  item: number
+): ItemAssignments {
+  const people = Object.keys(assignments[item] ?? {})
+  const row: Record<number, number> = {}
+  for (const person of people) row[Number(person)] = 1
+  return { ...assignments, [item]: row }
+}
+
+export function isUnequal(assignments: ItemAssignments, item: number): boolean {
+  return new Set(Object.values(assignments[item] ?? {})).size > 1
+}
+
+export function unassignedItems(
+  assignments: ItemAssignments,
+  itemCount: number
+): number[] {
+  const result: number[] = []
+  for (let item = 0; item < itemCount; item++) {
+    if (Object.keys(assignments[item] ?? {}).length === 0) result.push(item)
   }
+  return result
 }

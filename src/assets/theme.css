@@ -1,0 +1,273 @@
+/* The receipt colors follow the system theme. */
+
+:root {
+  color-scheme: light dark;
+  --radius: 0.375rem;
+  --background: #e9e4da;
+  --card: #fffdf8;
+  --popover: #fffdf8;
+  --foreground: #26221c;
+  --card-foreground: #26221c;
+  --popover-foreground: #26221c;
+  --accent-foreground: #26221c;
+  --secondary-foreground: #26221c;
+  --muted-foreground: #6a6357;
+  --primary: #a84a2d;
+  --primary-foreground: #ffffff;
+  --border: #bdb4a2;
+  --input: #877d69;
+  --accent: #f1ebdf;
+  --muted: #f1ebdf;
+  --secondary: #f1ebdf;
+  --destructive: #9b2c1a;
+  --success: #2f6a35;
+  --ring: #26221c;
+  --person-1-bg: #d9e1e6;
+  --person-1-fg: #35505f;
+  --person-2-bg: #ecd8cb;
+  --person-2-fg: #7a4029;
+  --person-3-bg: #e4d8df;
+  --person-3-fg: #6a4259;
+  --person-4-bg: #dfe1cb;
+  --person-4-fg: #4f5626;
+  --person-5-bg: #eddfbd;
+  --person-5-fg: #6b4e12;
+  --person-6-bg: #d3e2dc;
+  --person-6-fg: #2c5a4e;
+  --person-7-bg: #dcdae6;
+  --person-7-fg: #4b4768;
+  --person-8-bg: #e2dacd;
+  --person-8-fg: #564a3a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #171512;
+    --card: #262320;
+    --popover: #262320;
+    --foreground: #ece6da;
+    --card-foreground: #ece6da;
+    --popover-foreground: #ece6da;
+    --accent-foreground: #ece6da;
+    --secondary-foreground: #ece6da;
+    --muted-foreground: #a79f90;
+    --primary: #e58a69;
+    --primary-foreground: #1d120c;
+    --border: #5a5347;
+    --input: #857c6b;
+    --accent: #332e29;
+    --muted: #332e29;
+    --secondary: #332e29;
+    --destructive: #eea08d;
+    --success: #9cc7a0;
+    --ring: #ece6da;
+    --person-1-bg: #2f3c44;
+    --person-1-fg: #b9cdd8;
+    --person-2-bg: #46332a;
+    --person-2-fg: #e6b9a3;
+    --person-3-bg: #40323b;
+    --person-3-fg: #d9b9cb;
+    --person-4-bg: #383a28;
+    --person-4-fg: #cdd1a4;
+    --person-5-bg: #41361f;
+    --person-5-fg: #e0c88f;
+    --person-6-bg: #2a3d38;
+    --person-6-fg: #a9cfc3;
+    --person-7-bg: #363447;
+    --person-7-fg: #c6c2e0;
+    --person-8-bg: #3b352c;
+    --person-8-fg: #d3c6b2;
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  .bill-view {
+    --background: #f6f2e6;
+    --card: #fffef8;
+    --popover: #fffef8;
+    --foreground: #183c32;
+    --card-foreground: #183c32;
+    --popover-foreground: #183c32;
+    --accent-foreground: #183c32;
+    --secondary-foreground: #183c32;
+    --muted-foreground: #6a6357;
+    --primary: #b43819;
+    --primary-foreground: #ffffff;
+    --border: #bdb4a2;
+    --input: #877d69;
+    --accent: #f1ebdf;
+    --muted: #f1ebdf;
+    --secondary: #f1ebdf;
+    --destructive: #9b2c1a;
+    --success: #2f6a35;
+    --ring: #183c32;
+  }
+
+  body:has(.bill-view) {
+    background-color: #f6f2e6;
+  }
+}
+
+.bill-view {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: 'Satoshi', ui-sans-serif, system-ui, sans-serif;
+  font-size: 1rem;
+}
+
+.bill-view h1 {
+  font-family: Georgia, ui-serif, serif;
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+/* Reka UI sets data-state and data-orientation. */
+@custom-variant data-checked {
+  &:where([data-state='checked']),
+  &:where([data-checked]:not([data-checked='false'])) {
+    @slot;
+  }
+}
+@custom-variant data-unchecked {
+  &:where([data-state='unchecked']),
+  &:where([data-unchecked]:not([data-unchecked='false'])) {
+    @slot;
+  }
+}
+@custom-variant data-horizontal {
+  &:where([data-orientation='horizontal']) {
+    @slot;
+  }
+}
+@custom-variant data-vertical {
+  &:where([data-orientation='vertical']) {
+    @slot;
+  }
+}
+
+/* Use only the inline form. The utilities then read the variables directly, so the dark colors apply. */
+@theme inline {
+  --font-sans: 'Satoshi', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --radius-sm: calc(var(--radius) - 2px); /* 4 px */
+  --radius-md: var(--radius); /* 6 px: fields and buttons */
+  --radius-lg: var(--radius); /* 6 px */
+  --radius-xl: calc(var(--radius) + 4px); /* 10 px: cards */
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-popover: var(--popover);
+  --color-foreground: var(--foreground);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-accent: var(--accent);
+  --color-muted: var(--muted);
+  --color-secondary: var(--secondary);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-ring: var(--ring);
+  --color-person-1-bg: var(--person-1-bg);
+  --color-person-1-fg: var(--person-1-fg);
+  --color-person-2-bg: var(--person-2-bg);
+  --color-person-2-fg: var(--person-2-fg);
+  --color-person-3-bg: var(--person-3-bg);
+  --color-person-3-fg: var(--person-3-fg);
+  --color-person-4-bg: var(--person-4-bg);
+  --color-person-4-fg: var(--person-4-fg);
+  --color-person-5-bg: var(--person-5-bg);
+  --color-person-5-fg: var(--person-5-fg);
+  --color-person-6-bg: var(--person-6-bg);
+  --color-person-6-fg: var(--person-6-fg);
+  --color-person-7-bg: var(--person-7-bg);
+  --color-person-7-fg: var(--person-7-fg);
+  --color-person-8-bg: var(--person-8-bg);
+  --color-person-8-fg: var(--person-8-fg);
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: 'Satoshi', ui-sans-serif, system-ui, sans-serif;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* A receipt with a torn edge at the bottom. */
+  .paper {
+    background-color: var(--card);
+    color: var(--card-foreground);
+    padding: 20px 16px 28px;
+    mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
+  }
+
+  .person-tint[data-person='1'] {
+    background-color: var(--person-1-bg);
+    color: var(--person-1-fg);
+  }
+
+  .person-tint[data-person='2'] {
+    background-color: var(--person-2-bg);
+    color: var(--person-2-fg);
+  }
+
+  .person-tint[data-person='3'] {
+    background-color: var(--person-3-bg);
+    color: var(--person-3-fg);
+  }
+
+  .person-tint[data-person='4'] {
+    background-color: var(--person-4-bg);
+    color: var(--person-4-fg);
+  }
+
+  .person-tint[data-person='5'] {
+    background-color: var(--person-5-bg);
+    color: var(--person-5-fg);
+  }
+
+  .person-tint[data-person='6'] {
+    background-color: var(--person-6-bg);
+    color: var(--person-6-fg);
+  }
+
+  .person-tint[data-person='7'] {
+    background-color: var(--person-7-bg);
+    color: var(--person-7-fg);
+  }
+
+  .person-tint[data-person='8'] {
+    background-color: var(--person-8-bg);
+    color: var(--person-8-fg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

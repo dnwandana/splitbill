@@ -1,88 +1,91 @@
 import type { Receipt } from '../types/receipt'
+import type { ItemAssignments } from './assignments.ts'
 
-export interface SplitItem {
+export interface ShareLine {
+  itemIndex: number
   name: string
-  cost: number
-  sharedWith: number
+  weight: number
+  totalWeight: number
+  amount: number
 }
 
-export interface ParticipantSplit {
-  itemsTotal: number
-  taxPortion: number
+export interface PersonShare {
+  index: number
+  lines: ShareLine[]
+  tax: number
   total: number
-  items: SplitItem[]
+}
+
+export interface BillSplit {
+  people: PersonShare[]
+  total: number
 }
 
 /**
- * Computes each participant's raw (unrounded) share of a receipt.
- * Indexed by full participant index (0..participantCount-1) so it matches
- * how `itemAssignments` is keyed. Rounding is applied by callers.
+ * Splits `total` whole units in proportion to `parts` (largest-remainder
+ * method). A sum of 0 gives only zeros. A tie goes to the lower index.
  */
-export function computeSplit(
-  receipt: Receipt,
-  participantCount: number,
-  assignments: Record<number, Record<number, number>>
-): ParticipantSplit[] {
-  const subtotal = receipt.items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0
-  )
-
-  const result: ParticipantSplit[] = []
-  for (let pIndex = 0; pIndex < participantCount; pIndex++) {
-    let itemsTotal = 0
-    const items: SplitItem[] = []
-
-    receipt.items.forEach((item, itemIndex) => {
-      const itemAssignments = assignments[itemIndex] || {}
-      const quantity = itemAssignments[pIndex] || 0
-      if (quantity > 0) {
-        const totalAssignedQty = Object.values(itemAssignments).reduce(
-          (sum, qty) => sum + qty,
-          0
-        )
-        const sharedWith = Object.keys(itemAssignments).length
-        const totalItemCost = item.price * item.quantity
-        const cost =
-          totalAssignedQty > 0
-            ? (quantity / totalAssignedQty) * totalItemCost
-            : 0
-        itemsTotal += cost
-        items.push({ name: `${item.name} (x${quantity})`, cost, sharedWith })
-      }
-    })
-
-    const taxPortion =
-      subtotal > 0 ? (itemsTotal / subtotal) * (receipt.tax || 0) : 0
-    result.push({
-      itemsTotal,
-      taxPortion,
-      total: itemsTotal + taxPortion,
-      items
-    })
-  }
+export function allocateMinor(total: number, parts: number[]): number[] {
+  const sum = parts.reduce((s, part) => s + part, 0)
+  if (sum <= 0) return parts.map(() => 0)
+  const exact = parts.map((part) => (part / sum) * total)
+  const result = exact.map(Math.floor)
+  const left = total - result.reduce((s, units) => s + units, 0)
+  const order = exact
+    .map((value, index) => ({ index, remainder: value - result[index]! }))
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index)
+  for (const { index } of order.slice(0, left)) result[index]! += 1
   return result
 }
 
 /**
- * Rounds each raw total to whole cents so that the sum of the rounded values
- * equals the rounded sum of the inputs. Leftover cents are distributed to the
- * participants with the largest fractional remainders (largest-remainder method).
+ * Splits a receipt so that the lines and the tax of each person add up to the
+ * total of that person. The sums use whole minor units (`digits` decimals).
  */
-export function allocateRoundedTotals(rawTotals: number[]): number[] {
-  const targetCents = Math.round(rawTotals.reduce((s, t) => s + t, 0) * 100)
-  const floored = rawTotals.map((t) => Math.floor(t * 100))
-  const remainders = rawTotals.map((t, i) => t * 100 - floored[i]!)
-  const residual = targetCents - floored.reduce((s, c) => s + c, 0)
+export function splitBill(
+  receipt: Receipt,
+  peopleCount: number,
+  assignments: ItemAssignments,
+  digits: number
+): BillSplit {
+  const factor = 10 ** digits
+  const costs = receipt.items.map((i) => i.price * i.quantity * factor)
+  const subtotal = costs.reduce((s, cost) => s + cost, 0)
 
-  const order = remainders
-    .map((r, i) => ({ r, i }))
-    .sort((a, b) => b.r - a.r)
-    .map((x) => x.i)
+  // 1. The raw share of each person, in minor units with a fraction.
+  const raw = Array.from({ length: peopleCount }, (_, person) => {
+    const lines: Omit<ShareLine, 'amount'>[] = []
+    const parts: number[] = []
+    receipt.items.forEach(({ name }, itemIndex) => {
+      const row = assignments[itemIndex] ?? {}
+      const weight = row[person] ?? 0
+      if (weight <= 0) return
+      const totalWeight = Object.values(row).reduce((s, w) => s + w, 0)
+      lines.push({ itemIndex, name, weight, totalWeight })
+      parts.push((costs[itemIndex]! * weight) / totalWeight)
+    })
+    const itemsPart = parts.reduce((s, part) => s + part, 0)
+    const taxPart =
+      subtotal > 0 ? (itemsPart / subtotal) * receipt.tax * factor : 0
+    return { lines, parts, taxPart, total: itemsPart + taxPart }
+  })
 
-  const cents = [...floored]
-  for (let k = 0; k < residual; k++) {
-    cents[order[k % order.length]!]! += 1
-  }
-  return cents.map((c) => c / 100)
+  // 2. The rounded sum goes to the people.
+  const rawTotal = raw.reduce((s, person) => s + person.total, 0)
+  // toFixed removes floating-point noise before the round at a half unit
+  const total = Math.round(Number(rawTotal.toFixed(4)))
+  const totals = allocateMinor(total, raw.map((person) => person.total))
+
+  // 3. The total of each person goes to the lines, and then to the tax.
+  const people = raw.map(({ lines, parts, taxPart }, index) => {
+    const allParts = receipt.tax > 0 ? [...parts, taxPart] : parts
+    const units = allocateMinor(totals[index]!, allParts)
+    return {
+      index,
+      lines: lines.map((line, i) => ({ ...line, amount: units[i]! / factor })),
+      tax: (units[lines.length] ?? 0) / factor,
+      total: totals[index]! / factor
+    }
+  })
+  return { people, total: total / factor }
 }

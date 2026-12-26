@@ -3,31 +3,9 @@ import assert from 'node:assert/strict'
 import {
   MAX_AMOUNT,
   MAX_QUANTITY,
-  toPositiveFinite,
-  toNonNegativeFinite
+  parseAmount,
+  parseQuantity
 } from './number-input.ts'
-
-test('toPositiveFinite accepts finite values above 0', () => {
-  assert.equal(toPositiveFinite('2'), 2)
-  assert.equal(toPositiveFinite(0.5), 0.5)
-})
-
-test('toPositiveFinite rejects 0, negatives, text, overflow, and empty input', () => {
-  for (const value of ['0', '-1', 'abc', '1e400', Infinity, '']) {
-    assert.equal(toPositiveFinite(value), null, `input: ${String(value)}`)
-  }
-})
-
-test('toNonNegativeFinite accepts 0 and finite values above 0', () => {
-  assert.equal(toNonNegativeFinite('0'), 0)
-  assert.equal(toNonNegativeFinite('12.5'), 12.5)
-})
-
-test('toNonNegativeFinite rejects negatives, overflow, and NaN', () => {
-  for (const value of ['-0.01', '1e400', NaN]) {
-    assert.equal(toNonNegativeFinite(value), null, `input: ${String(value)}`)
-  }
-})
 
 // Two finite values can still give an Infinity product.
 test('the caps are the same as in the server receipt schema', () => {
@@ -35,14 +13,59 @@ test('the caps are the same as in the server receipt schema', () => {
   assert.equal(MAX_AMOUNT, 1e9)
 })
 
-test('toPositiveFinite accepts the max and rejects a value above it', () => {
-  assert.equal(toPositiveFinite('10000', MAX_QUANTITY), 10_000)
-  assert.equal(toPositiveFinite('10001', MAX_QUANTITY), null)
-  assert.equal(toPositiveFinite('1e200', MAX_QUANTITY), null)
+test('parseAmount reads a point or a comma as the decimal sign', () => {
+  assert.equal(parseAmount('12.50', 2), 12.5)
+  assert.equal(parseAmount('12,50', 2), 12.5)
+  assert.equal(parseAmount(' 7 ', 2), 7)
+  assert.equal(parseAmount(',5', 2), 0.5)
+  assert.equal(parseAmount('0', 2), 0)
+  assert.equal(parseAmount('25000', 0), 25000)
+  assert.equal(parseAmount('1,234', 3), 1.234)
 })
 
-test('toNonNegativeFinite accepts the max and rejects a value above it', () => {
-  assert.equal(toNonNegativeFinite('1e9', MAX_AMOUNT), 1e9)
-  assert.equal(toNonNegativeFinite('1000000001', MAX_AMOUNT), null)
-  assert.equal(toNonNegativeFinite('1e200', MAX_AMOUNT), null)
+test('parseAmount rejects thousands signs and too many decimals', () => {
+  for (const text of [
+    '1,234',
+    '1.234',
+    '1,234.50',
+    '1.234,50',
+    '1 234',
+    '12.505'
+  ]) {
+    assert.equal(parseAmount(text, 2), null, text)
+  }
+  assert.equal(parseAmount('25.000', 0), null)
+  assert.equal(parseAmount('12.5', 0), null)
+})
+
+test('parseAmount rejects text that is not a plain number', () => {
+  for (const text of [
+    '',
+    ' ',
+    '.',
+    '12.',
+    '-1',
+    '+1',
+    '1e3',
+    '$5',
+    'abc',
+    '5 USD'
+  ]) {
+    assert.equal(parseAmount(text, 2), null, `input: "${text}"`)
+  }
+})
+
+test('parseAmount stops at MAX_AMOUNT', () => {
+  assert.equal(parseAmount('1000000000', 2), MAX_AMOUNT)
+  assert.equal(parseAmount('1000000000.01', 2), null)
+})
+
+test('parseQuantity accepts 3 decimals or fewer, above 0', () => {
+  assert.equal(parseQuantity('2'), 2)
+  assert.equal(parseQuantity('0,5'), 0.5)
+  assert.equal(parseQuantity('1.255'), 1.255)
+  assert.equal(parseQuantity('10000'), MAX_QUANTITY)
+  for (const text of ['', '0', '0.000', '-1', '1.2555', '10001', '1e2']) {
+    assert.equal(parseQuantity(text), null, `input: "${text}"`)
+  }
 })

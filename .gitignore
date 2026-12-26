@@ -6,6 +6,10 @@
 .cache
 dist
 
+# Playwright output
+test-results/
+playwright-report/
+
 # Node dependencies
 node_modules
 
@@ -28,3 +32,11 @@ ssl/
 *.pem
 *.crt
 *.key
+
+# local
+.agents/
+.claude/
+splitbill-video/
+docs/superpowers/
+.superpowers/brainstorm/
+security-audit/

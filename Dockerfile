@@ -1,17 +1,17 @@
 # stage 1: Dependencies
-# Pin specific image version for reproducibility
-FROM node:24-alpine AS deps
+# Pin the version and the digest of the image for reproducibility
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS deps
 
 WORKDIR /app
 
 # copy package files
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json .npmrc ./
 
-# install dependencies
-RUN npm ci
+# install dependencies without scripts; nuxt build prepares by itself
+RUN npm ci --ignore-scripts
 
 # stage 2: Build
-FROM node:24-alpine AS builder
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 
 WORKDIR /app
 
@@ -23,7 +23,7 @@ COPY . .
 RUN npm run build
 
 # stage 3: Production
-FROM node:24-alpine AS runner
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runner
 
 WORKDIR /app
 

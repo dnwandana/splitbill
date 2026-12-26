@@ -3,8 +3,14 @@ import assert from 'node:assert/strict'
 import {
   reindexAfterParticipantRemoval,
   reindexAfterItemRemoval,
-  assignItemToParticipant,
-  pruneBlankParticipants
+  MAX_WEIGHT,
+  togglePerson,
+  assignEveryone,
+  clearItem,
+  changeWeight,
+  splitEqually,
+  isUnequal,
+  unassignedItems
 } from './assignments.ts'
 
 test('reindexAfterParticipantRemoval drops the removed participant', () => {
@@ -32,78 +38,70 @@ test('reindexAfterItemRemoval keeps items before the removed index', () => {
   assert.deepEqual(result, { 0: { 0: 1 } })
 })
 
-test('assignItemToParticipant defaults quantity to 1', () => {
-  const result = assignItemToParticipant({}, 0, 2)
-  assert.deepEqual(result, { 0: { 2: 1 } })
+test('togglePerson adds with weight 1, and removes at any weight', () => {
+  const start = { 0: { 0: 3 } }
+  assert.deepEqual(togglePerson(start, 0, 1), { 0: { 0: 3, 1: 1 } })
+  assert.deepEqual(togglePerson(start, 0, 0), { 0: {} })
+  assert.deepEqual(togglePerson(start, 2, 1), { 0: { 0: 3 }, 2: { 1: 1 } })
+  assert.deepEqual(start, { 0: { 0: 3 } })
 })
 
-test('assignItemToParticipant does not overwrite an existing quantity', () => {
-  const start = { 0: { 2: 5 } }
-  const result = assignItemToParticipant(start, 0, 2)
-  assert.deepEqual(result, { 0: { 2: 5 } })
-})
-
-test('pruneBlankParticipants removes blank Ben and keeps Ana', () => {
-  const result = pruneBlankParticipants(['Ana', ''], {
-    0: { 0: 2, 1: 1 },
-    1: { 1: 1 }
-  })
-  assert.deepEqual(result, {
-    participants: ['Ana'],
-    assignments: { 0: { 0: 2 }, 1: {} },
-    removed: [1]
+test('assignEveryone gives each person weight 1', () => {
+  assert.deepEqual(assignEveryone({ 0: { 1: 5 }, 1: { 0: 2 } }, 0, 3), {
+    0: { 0: 1, 1: 1, 2: 1 },
+    1: { 0: 2 }
   })
 })
 
-test('pruneBlankParticipants re-indexes rows after a blank row in the middle', () => {
-  const result = pruneBlankParticipants(['Ana', '', 'Cy'], {
-    0: { 0: 1, 1: 1, 2: 3 },
-    1: { 2: 1 }
-  })
-  assert.deepEqual(result, {
-    participants: ['Ana', 'Cy'],
-    assignments: { 0: { 0: 1, 1: 3 }, 1: { 1: 1 } },
-    removed: [1]
+test('clearItem removes all people from one item', () => {
+  assert.deepEqual(clearItem({ 0: { 0: 1, 1: 2 }, 1: { 0: 2 } }, 0), {
+    0: {},
+    1: { 0: 2 }
   })
 })
 
-test('pruneBlankParticipants handles several blank rows', () => {
-  const result = pruneBlankParticipants(['', 'Ana', '', 'Ben'], {
-    0: { 0: 4, 1: 1, 3: 2 }
-  })
-  assert.deepEqual(result, {
-    participants: ['Ana', 'Ben'],
-    assignments: { 0: { 0: 1, 1: 2 } },
-    removed: [0, 2]
+test('changeWeight changes the weight by 1', () => {
+  const start = { 0: { 0: 1, 1: 2 } }
+  assert.deepEqual(changeWeight(start, 0, 0, 1), { 0: { 0: 2, 1: 2 } })
+  assert.deepEqual(changeWeight(start, 0, 1, -1), { 0: { 0: 1, 1: 1 } })
+  assert.deepEqual(start, { 0: { 0: 1, 1: 2 } })
+})
+
+test('changeWeight: minus at weight 1 removes the person', () => {
+  assert.deepEqual(changeWeight({ 0: { 0: 1, 1: 2 } }, 0, 0, -1), {
+    0: { 1: 2 }
   })
 })
 
-test('pruneBlankParticipants keeps one empty row when all rows are blank', () => {
-  const result = pruneBlankParticipants(['', '  '], {
-    0: { 0: 1, 1: 2 },
-    1: { 1: 1 }
-  })
-  assert.deepEqual(result, {
-    participants: [''],
-    assignments: { 0: {}, 1: {} },
-    removed: [0, 1]
+test('changeWeight stops at MAX_WEIGHT', () => {
+  assert.equal(MAX_WEIGHT, 99)
+  assert.deepEqual(changeWeight({ 0: { 0: 98 } }, 0, 0, 1), { 0: { 0: 99 } })
+  assert.deepEqual(changeWeight({ 0: { 0: 99 } }, 0, 0, 1), { 0: { 0: 99 } })
+})
+
+test('changeWeight ignores a person who is not on the item', () => {
+  assert.deepEqual(changeWeight({ 0: { 0: 1 } }, 0, 1, 1), { 0: { 0: 1 } })
+  assert.deepEqual(changeWeight({}, 0, 1, -1), {})
+})
+
+test('splitEqually sets each weight back to 1', () => {
+  assert.deepEqual(splitEqually({ 0: { 0: 3, 2: 2 }, 1: { 0: 4 } }, 0), {
+    0: { 0: 1, 2: 1 },
+    1: { 0: 4 }
   })
 })
 
-test('pruneBlankParticipants changes nothing when no row is blank', () => {
-  const result = pruneBlankParticipants(['Ana', 'Ben'], { 0: { 0: 1, 1: 1 } })
-  assert.deepEqual(result, {
-    participants: ['Ana', 'Ben'],
-    assignments: { 0: { 0: 1, 1: 1 } },
-    removed: []
-  })
+test('isUnequal is true only when two weights differ', () => {
+  const rows = { 0: { 0: 1, 1: 2 }, 1: { 0: 2, 1: 2 }, 2: { 0: 3 }, 3: {} }
+  assert.equal(isUnequal(rows, 0), true)
+  assert.equal(isUnequal(rows, 1), false)
+  assert.equal(isUnequal(rows, 2), false)
+  assert.equal(isUnequal(rows, 3), false)
+  assert.equal(isUnequal(rows, 9), false)
 })
 
-test('pruneBlankParticipants treats a whitespace-only name as blank', () => {
-  const result = pruneBlankParticipants(['Ana', ' \t '], { 0: { 0: 1, 1: 1 } })
-  assert.deepEqual(result, {
-    participants: ['Ana'],
-    assignments: { 0: { 0: 1 } },
-    removed: [1]
-  })
+test('unassignedItems lists the items with no person', () => {
+  assert.deepEqual(unassignedItems({ 0: { 0: 1 }, 1: {} }, 4), [1, 2, 3])
+  assert.deepEqual(unassignedItems({ 0: { 0: 1 } }, 1), [])
+  assert.deepEqual(unassignedItems({}, 0), [])
 })

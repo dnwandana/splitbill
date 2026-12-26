@@ -1,14 +1,16 @@
 <script lang="ts" setup>
-import { provide } from 'vue'
-import { SplitBillKey, createSplitBillState } from '../composables/useSplitBill'
+import { useStep, useStepGuard } from '../composables/useStep'
+
+const TITLE = 'SplitBill: Split the bill by item.'
+const DESCRIPTION =
+  'Take a photo of the receipt. An AI model reads the items, and you tap who had what. Each person sees their share with tax and service. Free, with no account.'
 
 useSeoMeta({
-  title: 'SplitBill AI: Snap, Split, Done. Group Bills Made Easy.',
-  description:
-    'Tired of awkward bill math? Just snap a photo of your receipt and let our AI handle the rest. Split expenses with your squad in seconds. Fast, free, and accurate.',
-  ogTitle: 'SplitBill AI: Snap, Split, Done. Group Bills Made Easy.',
-  ogDescription:
-    'Tired of awkward bill math? Just snap a photo of your receipt and let our AI handle the rest. Split expenses with your squad in seconds. Fast, free, and accurate.',
+  title: TITLE,
+  description: DESCRIPTION,
+  ogTitle: TITLE,
+  ogDescription: DESCRIPTION,
+  twitterTitle: TITLE,
   twitterCard: 'summary',
   ogUrl: 'https://splitbill.wandana.dev/'
 })
@@ -21,30 +23,26 @@ useHead({
       innerHTML: JSON.stringify({
         '@context': 'https://schema.org',
         '@type': 'WebApplication',
-        name: 'SplitBill AI',
+        name: 'SplitBill',
         url: 'https://splitbill.wandana.dev/',
         applicationCategory: 'FinanceApplication',
         operatingSystem: 'Web',
-        description:
-          'Snap a photo of your receipt and let AI split the bill with your group in seconds. Fast, free, and accurate.',
+        description: DESCRIPTION,
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }
       })
     }
   ]
 })
 
-const splitBill = createSplitBillState()
-provide(SplitBillKey, splitBill)
-
-// Thin page shell: provide the state once; each step injects it via useSplitBill().
-const { currentStep } = splitBill
+useStepGuard()
+const { step } = useStep()
 </script>
 
 <template>
-  <StepLanding v-if="currentStep === 'landing'" />
-  <StepUpload v-else-if="currentStep === 'upload'" />
-  <StepParticipants v-else-if="currentStep === 'participants'" />
-  <StepReview v-else-if="currentStep === 'review'" />
-  <StepAssign v-else-if="currentStep === 'assign'" />
-  <StepResults v-else-if="currentStep === 'results'" />
+  <BillStart v-if="step === 'start'" />
+  <BillPhoto v-else-if="step === 'photo'" />
+  <BillPeople v-else-if="step === 'people'" />
+  <BillReview v-else-if="step === 'review'" />
+  <BillAssign v-else-if="step === 'assign'" />
+  <BillResults v-else-if="step === 'results'" />
 </template>

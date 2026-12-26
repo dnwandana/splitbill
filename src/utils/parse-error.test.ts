@@ -1,64 +1,55 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseErrorMessage } from './parse-error.ts'
+import {
+  PARSE_FAILURE_MESSAGES,
+  parseFailureReason
+} from './parse-error.ts'
+import type { ParseFailureReason } from './parse-error.ts'
 
-test('parseErrorMessage uses the server message when it is present', () => {
-  assert.equal(
-    parseErrorMessage(413, 'File size cannot exceed 10MB'),
-    'File size cannot exceed 10MB'
-  )
-  assert.equal(
-    parseErrorMessage(429, 'Too many requests — please wait a moment and try again'),
-    'Too many requests — please wait a moment and try again'
-  )
-  assert.equal(parseErrorMessage(500, 'Upstream said no'), 'Upstream said no')
+test('parseFailureReason maps each status to one reason', () => {
+  const cases: [number | undefined, ParseFailureReason][] = [
+    [413, 'too-large'],
+    [422, 'not-readable'],
+    [429, 'limit'],
+    [502, 'service'],
+    [503, 'busy'],
+    [504, 'timeout'],
+    [undefined, 'network'],
+    [400, 'other'],
+    [404, 'other'],
+    [500, 'other']
+  ]
+  for (const [status, reason] of cases) {
+    assert.equal(parseFailureReason(status), reason, `status ${status}`)
+  }
 })
 
-test('parseErrorMessage ignores an empty server message', () => {
-  assert.equal(
-    parseErrorMessage(429, ''),
-    'Too many uploads. Please wait a minute and try again.'
-  )
+test('PARSE_FAILURE_MESSAGES has the exact text for each reason', () => {
+  assert.deepEqual(PARSE_FAILURE_MESSAGES, {
+    'too-large':
+      'This photo is too large to send. Take another photo, or enter the items by hand.',
+    'not-readable':
+      'SplitBill cannot read the items on this photo.',
+    busy:
+      'The receipt service is busy. Wait a few seconds before you try again, or enter the items by hand.',
+    limit:
+      'You sent many photos in a short time. Wait a few minutes before you try again, or enter the items by hand.',
+    timeout:
+      'The receipt service did not answer in time. Try again, or enter the items by hand.',
+    service:
+      'The receipt service is not available. Try again, or enter the items by hand.',
+    network:
+      'SplitBill cannot connect to the server. Check your internet connection, and try again.',
+    other:
+      'An unknown error stopped the receipt service. Try again, or enter the items by hand.'
+  })
 })
 
-// nginx sends 413 and 429 as HTML, so the client gets no data.message.
-test('parseErrorMessage maps 413 with no server message', () => {
-  assert.equal(
-    parseErrorMessage(413, undefined),
-    'This image is too large. The limit is 10 MB.'
-  )
+test('the too-large message has no number', () => {
+  assert.doesNotMatch(PARSE_FAILURE_MESSAGES['too-large'], /\d/)
 })
 
-test('parseErrorMessage maps 429 with no server message', () => {
-  assert.equal(
-    parseErrorMessage(429, undefined),
-    'Too many uploads. Please wait a minute and try again.'
-  )
-})
-
-test('parseErrorMessage maps 503 with no server message', () => {
-  assert.equal(
-    parseErrorMessage(503, undefined),
-    'The receipt service is busy. Please try again in a few seconds.'
-  )
-})
-
-test('parseErrorMessage maps 502 and 504 with no server message', () => {
-  assert.equal(
-    parseErrorMessage(502, undefined),
-    'The receipt service is not available. Please try again.'
-  )
-  assert.equal(
-    parseErrorMessage(504, undefined),
-    'The receipt service is not available. Please try again.'
-  )
-})
-
-test('parseErrorMessage falls back for any other status', () => {
-  assert.equal(parseErrorMessage(500, undefined), 'Failed to parse receipt')
-  assert.equal(parseErrorMessage(400, undefined), 'Failed to parse receipt')
-})
-
-test('parseErrorMessage falls back when there is no status', () => {
-  assert.equal(parseErrorMessage(undefined, undefined), 'Failed to parse receipt')
+test('the limit and busy messages tell the user to wait', () => {
+  assert.match(PARSE_FAILURE_MESSAGES.limit, /Wait/)
+  assert.match(PARSE_FAILURE_MESSAGES.busy, /Wait/)
 })
