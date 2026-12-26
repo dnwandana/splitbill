@@ -58,7 +58,7 @@ kill %1
 ### State
 
 - `src/app.vue` creates the bill with `createBillState()` (`src/composables/useBill.ts`) and provides it. Components read it with `useBill()`. There is no external store. The state is in `app.vue`, so a change of route keeps the bill.
-- The bill is only in memory. There are no user accounts and no database. The one stored value is `localStorage["umami.disabled"]`, only for "Off".
+- The bill is only in memory. There are no user accounts and no database. The stored values are `localStorage["umami.disabled"]`, only for "Off", and `localStorage["splitbill.theme"]`, only for Light or Dark.
 - `ItemAssignments` is `Record<number, Record<number, number>>`: item index, then person index, then weight. Reindex it when you remove a person or a line.
 - The pure rules are in `src/utils/`, and each file has a `node:test` file.
 
@@ -96,14 +96,18 @@ The server side (`POST /api/parse`, routed by `src/server/api/parse/index.post.t
 
 ### Layout
 
-- The breakpoint is 1,024 px. Below 1,024 px (phones and tablets) each page stacks in one column.
-- At 1,024 px and above, pages use their side-by-side layouts where they fit: Landing copy beside the table scene, Photo preview beside instructions, Review photo beside the editor, Assign photo, items and live totals, and Results list beside the sharing summary.
+- The breakpoint is 1,024 px, which is `64rem`. In a media query for this breakpoint, write `64rem`, because `lg:` also uses `rem`. Below 1,024 px (phones and tablets) each page stacks in one column.
+- At 1,024 px and above, pages use their side-by-side layouts where they fit: Landing copy beside the table scene, Photo beside the hint, the notice, and both buttons, Review photo beside the editor, Assign photo, items and live totals, and Results list beside the sharing summary.
+- At 1,024 px and above, People, and Review with no photo, use one centered column of `40rem` at most. Review with no photo keeps this limit also below 1,024 px.
+- The gap between columns is 24 px on each step after Start. On Start it is 36 px.
 - The maximum width is 1,180 px with 18 px gutters.
 
 **Step Frame** (`src/components/StepShell.vue`):
 
-- Puts Back at the left, "Step N of M" at the right, then the heading.
+- Puts Back at the left edge of the frame, "Step N of M" at the right edge, then the heading. At 1,024 px and above, the heading is in the center.
+- Owns the desktop grid. A page gives its photo to the slot `side`, and sets the column width with the prop `side` (`fit`, `equal`, or `fixed`). The prop `narrow` gives the `40rem` column.
 - Keeps the main action in the bottom area. On phones it is sticky while not typing and while the window height is above 480 px. While typing, or at heights of 480 px or less, the controls scroll normally.
+- At 1,024 px and above, the main action follows the content in the content column. It is sticky at the window bottom only when the page is longer than the window. On Results, `bottom="aside"` puts it at the top of the summary column.
 - On a step change, it scrolls to the top and focuses the heading. It keeps the safe area and measured scroll padding, and announces polite messages.
 
 **Photo Viewer** (`src/components/Bill/PhotoThumb.vue`):
@@ -125,8 +129,10 @@ The server side (`POST /api/parse`, routed by `src/server/api/parse/index.post.t
 - A café receipt look scoped to `.bill-view`. Put every bill screen under `.bill-view` so the receipt theme does not change Privacy or error pages.
 - The light theme uses a warm ivory canvas, cream paper, dark green ink, and a burnt red action. Headings use Georgia. Body and controls use Satoshi. Amounts use right-aligned JetBrains Mono tabular figures.
 - The color tokens are in `src/assets/theme.css`. Take colors from these tokens.
-- Light and dark follow `prefers-color-scheme`. There is no theme button and no `.dark` class.
+- Light and dark follow `prefers-color-scheme` by default. The theme control (`src/components/ThemeSelect.vue`, on Start and Privacy) sets `data-theme="light"` or `data-theme="dark"` on `<html>`. "System" removes the attribute. There is no `.dark` class.
+- The tokens use `light-dark()`, and `color-scheme` is set only in `src/assets/theme.css`. An inline script in the head sets the saved theme before the first paint.
 - A paper receipt (`src/components/Receipt/Paper.vue`) keeps its lower torn edge, with dashed separators between sections. No top borders on headers, action areas, or paper.
+- A paper receipt holds only bill data or the content of the Privacy page. A notice is plain text outside the paper.
 - Person pastel colors show only on People and Assign. Results is neutral.
 - `@nuxt/fonts` serves Satoshi and JetBrains Mono from the site, under `/_nuxt/fonts/`. The page makes no third-party font request. The build reads the font metrics from `cdn.fontshare.com`, and `scripts/font-retry.ts` tries again when a connection fails.
 
@@ -193,7 +199,7 @@ UMAMI_WEBSITE_ID=your_id                    # Build-time default of runtimeConfi
 - Keep visible focus rings and outlines for forced colors, and honor reduced motion.
 - Limits: 20 people, 40 characters for a name, a weight of 1 to 99, and a photo of 25 MB.
 
-The five manual checks for UI changes are: keyboard only, real 200% browser zoom, both light and dark themes, forced colors, and reduced motion.
+The five manual checks for UI changes are: keyboard only, real 200% browser zoom, both light and dark themes, forced colors, and reduced motion. Check both themes by the system setting and by the theme control.
 
 ### Dependencies
 

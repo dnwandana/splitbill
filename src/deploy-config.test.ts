@@ -317,7 +317,8 @@ test('umami: the local tracker is the checked copy', () => {
 })
 
 test('public files are in the folder that Nuxt serves', () => {
-  for (const file of ['public/favicon.ico', 'public/robots.txt'])
+  assert.match(readRepoFile('nuxt.config.ts'), /rel: 'icon'[^}]*href: '\/favicon\.svg'/)
+  for (const file of ['public/favicon.svg', 'public/favicon.ico', 'public/robots.txt'])
     assert.ok(
       fs.existsSync(path.join(process.cwd(), file)),
       `${file} is missing`
@@ -422,6 +423,18 @@ test('nuxt.config.ts registers Tailwind and the fonts directly', () => {
   assert.ok(!config.includes('@nuxt/ui'))
 })
 
+test('nuxt.config.ts puts the theme script in the head, and keeps the CSS minify step of Vite', () => {
+  const config = readRepoFile('nuxt.config.ts')
+  assert.ok(config.includes("import { THEME_SCRIPT } from './src/utils/theme'"))
+  const head = config.slice(config.indexOf('app: {'))
+  assert.match(head, /^app: \{\s*head: \{/)
+  assert.match(head, /script:\s*\[\s*\{\s*key: 'theme',\s*textContent: THEME_SCRIPT\s*\}\s*\]/)
+  // The key name exists only in src/utils/theme.ts.
+  assert.ok(!config.includes('splitbill.theme'))
+  // The CSS minify step rewrites light-dark() for browsers that do not have it.
+  assert.doesNotMatch(config, /cssMinify|cssTarget/)
+})
+
 test('.npmrc has the four protection rules', () => {
   const lines = readRepoFile('.npmrc')
     .split('\n')
@@ -516,5 +529,26 @@ test('the guides use the same example model as the environment template', () => 
   assert.ok(model)
   for (const path of ['README.md', 'AGENTS.md']) {
     assert.ok(readRepoFile(path).includes('COMPLETION_MODEL=' + model), path)
+  }
+})
+
+test('the guides describe the saved color theme', () => {
+  for (const file of ['README.md', 'AGENTS.md']) {
+    assert.ok(readRepoFile(file).includes('splitbill.theme'), file)
+  }
+  assert.ok(!readRepoFile('AGENTS.md').includes('There is no theme button'))
+  assert.ok(!readRepoFile('README.md').includes('The colors follow the system setting.'))
+})
+
+test('no component uses the wide prop of the step frame', () => {
+  const dir = 'src/components'
+  const files = fs
+    .readdirSync(path.join(process.cwd(), dir), { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.vue'))
+  assert.ok(files.length > 0)
+  for (const file of files) {
+    const source = readRepoFile(path.join(dir, file))
+    assert.doesNotMatch(source, /<StepShell\b[^>]*\swide\b/, file)
+    assert.doesNotMatch(source, /\bwide\?:/, file)
   }
 })

@@ -13,13 +13,13 @@ Snap a receipt, let AI extract the items, assign who had what, and get instant f
 ## Features
 
 - **Photo or manual entry.** Take a photo, choose a file, or type the items by hand. An AI model reads the items from the photo. If the parse fails, try again, use another photo, or enter the items by hand.
-- **Receipt layout at every size.** Each screen follows a café receipt look. Below 1,024 px the pages stack in one column for phones and tablets. From 1,024 px the layouts put related information side by side, up to 1,180 px wide.
+- **Receipt layout at every size.** Each screen follows a café receipt look. Below 1,024 px the pages stack in one column for phones and tablets. From 1,024 px most layouts put related information side by side, up to 1,180 px wide. The People page stays in one centered column.
 - **Names on each item.** Tap the names of the people who had the item. Tap "Everyone" to share it with all of them. From five people, names use two soft columns, and closed items summarize who shared them.
 - **"Not equal" shares.** Give one person more shares of an item than another person.
 - **Tax and service by share.** Each person pays tax and service in proportion to their items.
 - **Share as text.** Share or copy the result for everyone, or for one person. The app uses the native share sheet when it is available, then the clipboard, then selected text. The app asks before a new bill clears an unshared one.
 - **Currencies.** SplitBill finds your currency from the browser locale. Each currency has its own decimals.
-- **Light and dark.** The colors follow the system setting. SplitBill supports forced colors and reduced motion.
+- **Light and dark.** The colors follow the system setting until you select "Light theme" or "Dark theme" on the start page or on `/privacy`. The browser keeps this choice. SplitBill supports forced colors and reduced motion.
 - **Privacy.** No account and no database. The bill is only in the open browser tab. The photo goes to OpenRouter, and an AI model reads it. The names never leave the browser, except when you share the result.
 
 ## How It Works
@@ -142,7 +142,7 @@ For production deployments with HTTPS:
 
 ### Security Headers, Limits, and Memory
 
-- **Security headers.** `nuxt.config.ts` (`$production.routeRules`) sends `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy` on each host. The policy allows the site itself, and `connect-src` also permits `https://gateway.umami.is`. It keeps `'unsafe-inline'` for scripts and styles, because Nuxt emits inline code. The development server does not send these headers. nginx sends `Strict-Transport-Security` only.
+- **Security headers.** `nuxt.config.ts` (`$production.routeRules`) sends `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy` on each host. The policy allows the site itself, and `connect-src` also permits `https://gateway.umami.is`. It keeps `'unsafe-inline'` for scripts and styles, because Nuxt emits inline code. The theme script in the head is also inline. A later change to hashes or nonces must include this script. If not, the saved theme stops in production only. The development server does not send these headers. nginx sends `Strict-Transport-Security` only.
 - **Add a third-party host.** Change the directive in `nuxt.config.ts` and the test in `src/deploy-config.test.ts`. Build the app again. Then make sure that the browser console shows no CSP errors.
 - **Time limits of a parse.** The server stops an OpenRouter call after 30 s and replies with `504`. The browser stops a parse after 60 s.
 - **Parse limits at the edge.** nginx applies `limit_req` (status 429) to every path that starts with `/api/parse`, and `client_max_body_size 11m`. The app applies its own size check, in-flight cap, and per-IP rate limit.
@@ -172,7 +172,7 @@ For production deployments with HTTPS:
    - the phone keyboard with the bottom area
    - a screen reader
 
-**Rollback:** promote the last deployment in Vercel. There is no stored data to change.
+**Rollback:** promote the last deployment in Vercel. There is no stored data on the server to change. An old version ignores a `splitbill.theme` value that stays in the browser.
 
 Vercel accepts a request body of 4.5 MB. The smaller photo from the browser stays below this limit.
 
@@ -244,7 +244,7 @@ src/
 ├── error.vue                        # Error page
 ├── pages/
 │   ├── index.vue                    # Shows the page of the current step
-│   └── privacy.vue                  # Privacy page with the off switch
+│   └── privacy.vue                  # Privacy page with the off switch and the theme control
 ├── components/
 │   ├── Bill/                        # One page for each step, and the parts of the pages
 │   ├── Person/Amounts.vue           # Live amount of each person on Assign
@@ -252,15 +252,18 @@ src/
 │   ├── StepShell.vue                # Frame of a step: Back, step number, title, bottom area
 │   ├── ConfirmDialog.vue            # Yes or no question
 │   ├── CountSwitch.vue              # "Count my visits" switch
+│   ├── ThemeSelect.vue              # "Color theme" select
 │   ├── Icon/                        # Inline SVG icons
 │   └── ui/                          # shadcn-vue components
 ├── composables/
 │   ├── useBill.ts                   # Bill state and actions
 │   ├── useStep.ts                   # The step in the URL, and the leave warning
 │   ├── receiptParse.ts              # Parse that can stop, try again, and time out
+│   ├── useTheme.ts                  # Color theme of the visit, and its storage
 │   └── useVisitStats.ts             # Access to the statistics of the visit
 ├── plugins/
-│   └── analytics.client.ts          # Loads the Umami tracker after hydration
+│   ├── analytics.client.ts          # Loads the Umami tracker after hydration
+│   └── theme.client.ts              # Follows a theme change in another tab
 ├── assets/
 │   ├── main.css                     # Tailwind CSS and the theme import
 │   └── theme.css                    # Color, font, and radius tokens
@@ -291,10 +294,12 @@ src/
     ├── parse-error.ts               # Reason and message of each parse failure
     ├── share.ts                     # Share sheet and clipboard
     ├── share-text.ts                # Text that the user shares
+    ├── theme.ts                     # Theme rules, and the script in the head
     ├── analytics.ts                 # One rule for all sends, and the event queue
     ├── analytics-events.ts          # Typed events and ranges
     └── umami-filter.ts              # Keeps only safe campaign tags
 public/
+├── favicon.svg
 ├── favicon.ico
 ├── robots.txt
 └── scripts/umami.js                 # Local copy of the Umami tracker
@@ -308,7 +313,7 @@ scripts/                             # Dependency check and smoke check
 - **The photo.** The browser makes the photo smaller and removes the location data. The photo then goes through the SplitBill server to OpenRouter, and to the company that runs the AI model. The server sends `zdr: true` and `data_collection: 'deny'`, to request zero data retention. The deployment account must also exclude Safety Retention endpoints. SplitBill does not store the photo.
 - **The names.** The names never leave the browser, except when you share the result. The items and the amounts come from the photo, so the AI model sees them.
 - **Statistics.** Umami counts visits without cookies. It gets no names, items, amounts, or file names. There is an off switch on `/privacy`. The app also obeys Do Not Track and Global Privacy Control.
-- **Stored value.** The one stored value is `umami.disabled` in `localStorage`, only for "Off".
+- **Stored values.** The two stored values are in `localStorage`: `umami.disabled`, only for "Off", and `splitbill.theme`, only for Light or Dark.
 - **Fonts.** `@nuxt/fonts` serves the web fonts from the site itself. The page makes no third-party font request. The build downloads the font files, so `npm run build` needs network access.
 
 The page `/privacy` gives the full list of the data that Umami gets.
@@ -345,4 +350,4 @@ The fixture tour captures all six views (landing, photo, people, review, assign,
 npm run test:e2e -- e2e/journey.spec.ts
 ```
 
-Use the captured attachments in `test-results/` to compare the layouts. The manual checks for UI changes are keyboard only play, real 200% browser zoom, both light and dark themes, forced colors, and reduced motion. Also check phone keyboard clearance and scroll restoration.
+Use the captured attachments in `test-results/` to compare the layouts. The manual checks for UI changes are keyboard only play, real 200% browser zoom, both light and dark themes, forced colors, and reduced motion. Check both themes by the system setting and by the theme control. Also check phone keyboard clearance and scroll restoration.
