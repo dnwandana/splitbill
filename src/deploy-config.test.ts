@@ -514,7 +514,7 @@ test('nuxt.config.ts tries again when the font server does not answer', () => {
 test('the guides use the same example model as the environment template', () => {
   const model = readRepoFile('.env.example').match(/^COMPLETION_MODEL=(.+)$/m)?.[1]
   assert.ok(model)
-  for (const path of ['README.md', 'CLAUDE.md']) {
+  for (const path of ['README.md', 'AGENTS.md']) {
     assert.ok(readRepoFile(path).includes('COMPLETION_MODEL=' + model), path)
   }
 })

@@ -3,7 +3,7 @@ import { test, expect } from './fixtures'
 import { choosePhoto, addPeople, assignAll, SAMPLE_SHARES } from './walk'
 
 test('guides describe both paths', () => {
-  for (const path of ['CLAUDE.md', 'README.md']) {
+  for (const path of ['AGENTS.md', 'README.md']) {
     const guide = readFileSync(path, 'utf8')
     for (const phrase of ['Step 1 of 4', 'Step 1 of 5', '1,024 px']) expect(guide).toContain(phrase)
   }
