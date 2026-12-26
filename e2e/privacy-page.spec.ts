@@ -86,9 +86,13 @@ test('the page has the facts and safe links', async ({ page, app }) => {
     'if you changed a line or the tax',
     'If a file of the page does not load, the browser keeps a time for this tab',
     'Umami uses your IP address for a moment',
-    'Umami keeps the statistics for 6 months.'
+    'Umami keeps the statistics for 6 months.',
+    'SplitBill stores two values in your browser: "Off", when you turn the switch off, and your color theme, when you select Light or Dark. "On" and "System" remove them.'
   ])
     await expect(text).toContainText(fact)
+  await expect(text.getByRole('switch')).toHaveCount(1)
+  await expect(text.getByRole('combobox', { name: 'Color theme' })).toBeVisible()
+  await expect(text.getByText('Color theme', { exact: true })).toBeVisible()
   for (const [name, href] of [
     ['OpenRouter', 'https://openrouter.ai/privacy'],
     ['Umami', 'https://umami.is/privacy']
@@ -113,7 +117,14 @@ test('with no Umami id, the page has no switch', async () => {
     const read = () =>
       fetch(`http://127.0.0.1:${port}/privacy`).then((r) => r.text()).catch(() => '')
     await expect.poll(read).toContain('This site has no statistics.')
-    expect(await read()).not.toContain('role="switch"')
+    const html = await read()
+    expect(html).not.toContain('role="switch"')
+    expect(html).toContain(
+      'SplitBill stores one value in your browser: your color theme, when you select Light or Dark.'
+    )
+    expect(html).toContain('&quot;System&quot; removes it.')
+    expect(html).not.toContain('stores no data of yours')
+    expect(html).toContain('aria-label="Color theme"')
   } finally {
     server.kill()
   }
