@@ -5,6 +5,7 @@ import { MAX_AMOUNT, MAX_QUANTITY } from '../../utils/number-input.ts'
 // The caps are far above any real receipt, also in IDR or VND. They stop a
 // runaway model reply. The client edits use the same caps.
 export const receiptSchema = z.object({
+  // A reply with no items is a photo that the model could not read.
   items: z
     .array(
       z.object({
@@ -16,6 +17,7 @@ export const receiptSchema = z.object({
         price: z.number().nonnegative().max(MAX_AMOUNT)
       })
     )
+    .min(1)
     .max(200),
   tax: z.number().nonnegative().max(MAX_AMOUNT),
   total: z.number().nonnegative().max(MAX_AMOUNT)

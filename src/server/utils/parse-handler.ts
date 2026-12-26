@@ -151,6 +151,9 @@ export function createParseHandler(
             body: JSON.stringify({
               model: process.env.COMPLETION_MODEL,
               max_tokens: 8192,
+              // A receipt can show a name, a phone number, and digits of a card.
+              // Use only providers that do not keep the photo.
+              provider: { zdr: true, data_collection: 'deny' },
               messages: [
                 { role: 'system', content: systemPrompt },
                 {

@@ -141,3 +141,10 @@ test('accepts every value at its cap', () => {
   assert.equal(receipt.items[0]!.quantity, 10000)
   assert.equal(receipt.items[0]!.price, 1e9)
 })
+
+test('rejects a reply with no items', () => {
+  assert.throws(
+    () => parseReceiptResponse(completionWith({ items: [], tax: 0, total: 20 })),
+    { message: 'Model output failed receipt schema validation' }
+  )
+})

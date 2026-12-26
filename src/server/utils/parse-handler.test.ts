@@ -195,3 +195,28 @@ test('an unexpected error gives 500 without its text and logs it once', async (t
   assert.equal(errorLog.mock.callCount(), 1)
   assert.equal(inflight.active(), 0)
 })
+
+test('the request permits only providers that do not keep the photo', async (t) => {
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () =>
+    jsonResponse(COMPLETION)
+  )
+  const { handler } = setup()
+  await handler(fakeEvent(RECEIPT_FORM).event)
+  const init = fetchMock.mock.calls[0]!.arguments[1] as RequestInit
+  assert.deepEqual(JSON.parse(String(init.body)).provider, {
+    zdr: true,
+    data_collection: 'deny'
+  })
+})
+
+test('a reply with no items gives 422 and releases the slot', async (t) => {
+  const content = JSON.stringify({ items: [], tax: 0, total: 0 })
+  t.mock.method(globalThis, 'fetch', async () =>
+    jsonResponse({ choices: [{ message: { content } }] })
+  )
+  const { inflight, handler } = setup()
+  await assert.rejects(handler(fakeEvent(RECEIPT_FORM).event), {
+    statusCode: 422
+  })
+  assert.equal(inflight.active(), 0)
+})
