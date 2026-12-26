@@ -20,10 +20,10 @@ const url = useObjectUrl(photo)
       <img
         :src="url"
         alt="The photo of your receipt"
-        class="block h-auto max-h-[46dvh] w-full rounded-md object-contain"
+        class="block h-auto max-h-[44dvh] w-full rounded-md object-contain lg:max-h-[max(12rem,calc(100dvh-15rem))] lg:w-auto lg:max-w-full"
       >
       <DialogTrigger as-child>
-        <Button variant="link" class="-ml-3">Enlarge photo</Button>
+        <Button variant="link" class="-ml-3 lg:-ml-4">Enlarge photo</Button>
       </DialogTrigger>
     </template>
     <DialogTrigger v-else as-child>

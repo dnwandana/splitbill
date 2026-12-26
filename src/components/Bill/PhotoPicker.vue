@@ -145,7 +145,7 @@ input:focus-visible + label {
   outline-offset: 2px;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 64rem) {
   .photo-picker-start label[data-source='camera'] {
     background-color: transparent;
     color: var(--foreground);

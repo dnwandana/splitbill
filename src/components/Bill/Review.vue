@@ -93,68 +93,64 @@ async function confirm() {
 </script>
 
 <template>
-  <StepShell title="Is this correct?" :message="message" wide>
-    <div
-      class="mt-3.5"
-      :class="photo
-        ? 'lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-[18px]'
-        : 'mx-auto w-full max-w-[40rem]'"
-    >
-      <div v-if="photo" class="hidden lg:sticky lg:top-[18px] lg:block">
+  <StepShell title="Is this correct?" :message="message" :narrow="!photo" side="equal">
+    <template v-if="photo" #side>
+      <div class="mt-3.5 hidden lg:sticky lg:top-[18px] lg:block">
         <img
           :src="photoUrl"
           alt="Your photo of the receipt"
-          class="block h-auto max-h-[calc(100dvh-7rem)] w-full rounded-md object-contain"
+          class="block h-auto max-h-[calc(100dvh-7rem)] w-auto max-w-full rounded-md object-contain"
         >
       </div>
+    </template>
 
-      <div class="min-w-0">
-        <!-- The trigger stays above the masked paper while the lines scroll. -->
-        <div
-          v-if="photo"
-          class="sticky top-0 z-10 -mx-[18px] flex items-center justify-between gap-3 bg-background px-[18px] py-2 lg:hidden"
-        >
-          <p class="text-[13px] text-muted-foreground">Tap the photo to compare.</p>
-          <BillPhotoThumb />
+    <!-- The frame applies the narrow limit only from 1,024 px, so tablets get it here. -->
+    <div class="mt-3.5 min-w-0" :class="{ 'mx-auto w-full max-w-[40rem]': !photo }">
+      <!-- The trigger stays above the masked paper while the lines scroll. -->
+      <div
+        v-if="photo"
+        class="sticky top-0 z-10 -mx-[18px] flex items-center justify-between gap-3 bg-background px-[18px] py-2 lg:hidden"
+      >
+        <p class="text-[13px] text-muted-foreground">Tap the photo to compare.</p>
+        <BillPhotoThumb />
+      </div>
+
+      <ReceiptPaper class="-mx-1.5 text-[15px] leading-snug lg:mx-0">
+        <p class="text-[13px] text-muted-foreground">Tap a line to change it.</p>
+        <hr class="my-3 border-t-[1.5px] border-dashed">
+
+        <ul>
+          <!-- The key is the index. A line makes new drafts each time it opens. -->
+          <BillReceiptLine
+            v-for="(_, index) in items"
+            :key="index"
+            :ref="line => setLine(index, line)"
+            :index="index"
+            :open="openLine === index"
+            @open="open(index)"
+            @close="close(index)"
+            @removed="remove(index)"
+          />
+        </ul>
+
+        <div ref="addArea">
+          <Button variant="ghost" class="-ml-4 text-sm underline underline-offset-4" @click="add">Add a line</Button>
+          <!-- The frame announces this message, so omit the role here. -->
+          <p v-if="isEmptyShown" class="text-sm text-destructive">{{ NO_ITEM }}</p>
         </div>
 
-        <ReceiptPaper class="-mx-1.5 text-[15px] leading-snug">
-          <p class="text-[13px] text-muted-foreground">Tap a line to change it.</p>
-          <hr class="my-3 border-t-[1.5px] border-dashed">
+        <Separator class="my-3 border-t-[1.5px] border-dashed bg-transparent data-[orientation=horizontal]:h-0" />
+        <BillReceiptTotals ref="totals" @message="message = $event" />
+      </ReceiptPaper>
 
-          <ul>
-            <!-- The key is the index. A line makes new drafts each time it opens. -->
-            <BillReceiptLine
-              v-for="(_, index) in items"
-              :key="index"
-              :ref="line => setLine(index, line)"
-              :index="index"
-              :open="openLine === index"
-              @open="open(index)"
-              @close="close(index)"
-              @removed="remove(index)"
-            />
-          </ul>
-
-          <div ref="addArea">
-            <Button variant="ghost" class="-ml-4 text-sm underline underline-offset-4" @click="add">Add a line</Button>
-            <!-- The frame announces this message, so omit the role here. -->
-            <p v-if="isEmptyShown" class="text-sm text-destructive">{{ NO_ITEM }}</p>
-          </div>
-
-          <Separator class="my-3 border-t-[1.5px] border-dashed bg-transparent data-[orientation=horizontal]:h-0" />
-          <BillReceiptTotals ref="totals" @message="message = $event" />
-        </ReceiptPaper>
-
-        <Field orientation="horizontal" class="mt-3.5 flex-wrap">
-          <FieldLabel :for="currencyId" class="flex-none!">Currency</FieldLabel>
-          <NativeSelect :id="currencyId" v-model="currency" class="max-w-full">
-            <NativeSelectOption v-for="option in CURRENCY_OPTIONS" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </NativeSelectOption>
-          </NativeSelect>
-        </Field>
-      </div>
+      <Field orientation="horizontal" class="mt-3.5 flex-wrap">
+        <FieldLabel :for="currencyId" class="flex-none!">Currency</FieldLabel>
+        <NativeSelect :id="currencyId" v-model="currency" class="w-64 max-w-full">
+          <NativeSelectOption v-for="option in CURRENCY_OPTIONS" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </NativeSelectOption>
+        </NativeSelect>
+      </Field>
     </div>
 
     <template #bottom>

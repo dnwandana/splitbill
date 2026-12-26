@@ -135,8 +135,8 @@ async function check() {
 </script>
 
 <template>
-  <StepShell title="Who is at the table?" :message="message" wide>
-    <div class="mt-3 grid grid-cols-1 items-start gap-x-[18px] gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+  <StepShell title="Who is at the table?" :message="message" narrow>
+    <div class="mt-3 grid grid-cols-1 items-start gap-y-5">
       <div class="min-w-0">
         <form ref="form" novalidate @submit.prevent="add">
           <Field>
@@ -152,7 +152,9 @@ async function check() {
                 :aria-invalid="addError ? 'true' : undefined"
                 :aria-describedby="addError ? `${id}-add-error` : undefined"
               />
-              <Button type="submit" variant="ghost" class="px-2.5 font-bold">Add</Button>
+              <Button type="submit" variant="outline" size="icon" aria-label="Add">
+                <IconPlus />
+              </Button>
             </div>
             <FieldError v-if="addError" :id="`${id}-add-error`">{{ addError }}</FieldError>
           </Field>

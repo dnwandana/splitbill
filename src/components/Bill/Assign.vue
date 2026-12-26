@@ -33,7 +33,8 @@ const byItem = computed<Map<number, Map<number, number>>>(() => {
 })
 const emptyAllocated = new Map<number, number>()
 
-const isDesktop = useMediaQuery('(min-width: 1024px)')
+// The same unit as `lg:` in Tailwind. With px, a different browser font size gives two breakpoints.
+const isDesktop = useMediaQuery('(min-width: 64rem)')
 /** On a phone, a large group gives long items, so only one item is open. */
 const mode = computed(() => (people.value.length >= 5 && !isDesktop.value ? 'accordion' : 'fixed'))
 // useObjectUrl also releases the URL.
@@ -153,22 +154,19 @@ function confirm() {
 </script>
 
 <template>
-  <StepShell title="Who had what?" :message="progressText" wide>
-    <div
-      class="mt-3.5"
-      :class="{
-        'grid items-start gap-[26px]': isDesktop,
-        'grid-cols-[250px_minmax(0,1fr)_300px]': isDesktop && photo,
-        'grid-cols-[minmax(0,1fr)_300px]': isDesktop && !photo
-      }"
-    >
+  <StepShell title="Who had what?" :message="progressText" side="fixed">
+    <template v-if="isDesktop && photo" #side>
       <img
-        v-if="isDesktop && photo"
         :src="photoUrl"
         alt="Your photo of the receipt"
-        class="h-auto w-full rounded-md"
+        class="mt-3.5 block h-auto w-full rounded-md"
       >
+    </template>
 
+    <div
+      class="mt-3.5"
+      :class="{ 'grid grid-cols-[minmax(0,1fr)_300px] items-start gap-6': isDesktop }"
+    >
       <ReceiptPaper class="min-w-0 text-[15px] leading-snug" :class="{ '-mx-1.5': !isDesktop }">
         <Progress :model-value="percent" aria-label="Assigned items" />
         <p class="mt-1.5 text-[13px] text-muted-foreground">{{ progressText }}</p>

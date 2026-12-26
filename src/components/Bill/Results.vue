@@ -35,8 +35,8 @@ const personCount = computed(() =>
 </script>
 
 <template>
-  <StepShell title="Who pays what" :message="message" wide class="results-shell">
-    <ReceiptPaper v-if="isLarge" class="-mx-1.5 mt-3.5 min-w-0">
+  <StepShell title="Who pays what" :message="message" bottom="aside">
+    <ReceiptPaper v-if="isLarge" class="-mx-1.5 mt-3.5 min-w-0 lg:mx-0">
       <Accordion type="multiple">
         <BillPersonReceipt
           v-for="share in split.people"
@@ -48,7 +48,7 @@ const personCount = computed(() =>
       </Accordion>
     </ReceiptPaper>
 
-    <div v-else class="-mx-1.5 mt-3.5 flex w-auto flex-col gap-2.5">
+    <div v-else class="-mx-1.5 mt-3.5 flex w-auto flex-col gap-2.5 lg:mx-0">
       <BillPersonReceipt
         v-for="share in split.people"
         :key="share.index"
@@ -89,48 +89,3 @@ const personCount = computed(() =>
     </template>
   </StepShell>
 </template>
-
-<style>
-@media (min-width: 1024px) {
-  .results-shell {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 300px;
-    align-items: start;
-    gap: 26px;
-    width: 100%;
-    max-width: 1180px;
-    margin-inline: auto;
-    padding-inline: 18px;
-  }
-
-  .results-shell > div:first-child {
-    min-width: 0;
-    max-width: none;
-    padding-inline: 0;
-  }
-
-  .results-shell > [data-testid='bottom-area'] {
-    min-width: 0;
-    align-self: start;
-    padding-top: 18px;
-    padding-bottom: 22px;
-    background-color: transparent;
-  }
-
-  .results-shell > [data-testid='bottom-area'].sticky {
-    position: sticky;
-    top: 18px;
-    bottom: auto;
-  }
-
-  .results-shell > [data-testid='bottom-area'] > div {
-    display: block;
-    max-width: none;
-    padding-inline: 0;
-  }
-
-  .results-shell > [data-testid='bottom-area'] > div > div {
-    min-width: 0;
-  }
-}
-</style>
