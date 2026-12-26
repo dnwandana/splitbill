@@ -47,16 +47,32 @@ const DARK: Tokens = {
   'person-8-bg': '#3b352c', 'person-8-fg': '#d3c6b2'
 }
 
-// Returns the hex tokens of the first `:root` block after `start`.
-function rootTokens(start: number): Tokens {
-  const open = css.indexOf('{', css.indexOf(':root', start))
-  const block = css.slice(open, css.indexOf('}', open))
-  return Object.fromEntries(
-    [...block.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6});/g)].map((m) => [m[1]!, m[2]!])
-  )
+const HEX = '#[0-9a-f]{6}'
+
+// Returns the declarations of the first block that starts with `opener`.
+function blockOf(opener: string): string {
+  const at = css.indexOf(opener)
+  assert.notEqual(at, -1, `theme.css has no ${opener}`)
+  const open = at + opener.length
+  return css.slice(open, css.indexOf('}', open))
 }
-const light = rootTokens(0)
-const dark = rootTokens(css.indexOf('@media (prefers-color-scheme: dark)'))
+
+// Returns the light value of each `--name: light-dark(#light, var(--dark-name));` line.
+function lightTokens(block: string): Tokens {
+  const pairs = [
+    ...block.matchAll(
+      new RegExp(`--([\\w-]+):\\s*light-dark\\((${HEX}),\\s*var\\(--dark-([\\w-]+)\\)\\);`, 'g')
+    )
+  ]
+  for (const pair of pairs) assert.equal(pair[3], pair[1], `--${pair[1]} uses --dark-${pair[3]}`)
+  return Object.fromEntries(pairs.map((pair) => [pair[1]!, pair[2]!]))
+}
+
+const rootBlock = blockOf(':root {')
+const light = lightTokens(rootBlock)
+const dark: Tokens = Object.fromEntries(
+  [...rootBlock.matchAll(new RegExp(`--dark-([\\w-]+):\\s*(${HEX});`, 'g'))].map((m) => [m[1]!, m[2]!])
+)
 
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((at) => {
@@ -75,12 +91,9 @@ test('theme.css has the exact tokens for light and dark', () => {
   assert.deepEqual(dark, DARK)
 })
 
-const billBlock =
-  css.match(/@media\s*\(prefers-color-scheme: light\)\s*\{\s*\.bill-view\s*\{([^}]*)\}/)?.[1] ?? ''
-const billLight = {
-  ...light,
-  ...Object.fromEntries([...billBlock.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6});/g)].map((m) => [m[1]!, m[2]!]))
-}
+// The first `.bill-view {` block is the palette. `body:has(.bill-view) {` does not match.
+const billTokens = lightTokens(blockOf('.bill-view {'))
+const billLight = { ...light, ...billTokens }
 test('bill views apply the table palette in light mode', () => {
   assert.equal(billLight.background, '#f6f2e6')
   assert.equal(billLight.card, '#fffef8')
@@ -93,6 +106,8 @@ test('bill views apply the table palette in light mode', () => {
     const vue = fs.readFileSync(path.join(process.cwd(), 'src/components', component + '.vue'), 'utf8')
     assert.match(vue, /<main\b[^>]*class="[^"]*\bbill-view\b/)
   }
+  assert.equal(Object.keys(billTokens).length, 19)
+  assert.match(css, /body:has\(\.bill-view\)\s*\{\s*background-color: light-dark\(#f6f2e6, var\(--dark-background\)\);\s*\}/)
 })
 
 for (const [scheme, tokens, personMinimum] of [
@@ -139,6 +154,51 @@ test('theme.css maps each token inline, and has no .dark class', () => {
   }
   assert.doesNotMatch(css, /@custom-variant dark|\.dark\b|var\(--color-/)
   assert.match(css, /color-scheme: light dark;/)
+})
+
+// Returns the source files below `dir`, without the unit tests.
+function sourceFiles(dir: string): string[] {
+  return (fs.readdirSync(path.join(process.cwd(), dir), { recursive: true }) as string[])
+    .map((name) => path.join(dir, name))
+    .filter((file) => /\.(vue|ts|css)$/.test(file) && !file.endsWith('.test.ts'))
+}
+const readSource = (file: string) => fs.readFileSync(path.join(process.cwd(), file), 'utf8')
+
+test('the data-theme attribute forces a theme, and print uses the light colors', () => {
+  const lightRule = css.search(/:root\[data-theme=["']light["']\]\s*\{\s*color-scheme: light;\s*\}/)
+  const darkRule = css.search(/:root\[data-theme=["']dark["']\]\s*\{\s*color-scheme: dark;\s*\}/)
+  const printRule = css.search(
+    /@media print\s*\{\s*:root\[data-theme\]\s*\{\s*color-scheme: light;\s*\}\s*\}/
+  )
+  assert.notEqual(lightRule, -1)
+  assert.notEqual(darkRule, -1)
+  // The print rule has the same specificity, so it must come last.
+  assert.ok(printRule > lightRule && printRule > darkRule)
+  assert.equal(css.match(/color-scheme:/g)?.length, 4)
+})
+
+test('only theme.css sets color-scheme, and no source file reads the system theme', () => {
+  assert.doesNotMatch(css, /prefers-color-scheme/)
+  for (const file of sourceFiles('src/components')) {
+    assert.doesNotMatch(readSource(file), /prefers-color-scheme/, file)
+  }
+  for (const file of sourceFiles('src')) {
+    if (file === path.join('src/assets', 'theme.css')) continue
+    assert.doesNotMatch(readSource(file), /(?<!prefers-)color-scheme/, file)
+  }
+})
+
+test('the landing shadows are tokens of theme.css', () => {
+  assert.ok(
+    rootBlock.includes('--landing-dish-shadow: light-dark(rgb(53 27 16 / 0.18), rgb(0 0 0 / 0.35));')
+  )
+  assert.ok(
+    rootBlock.includes('--landing-paper-shadow: light-dark(rgb(43 37 25 / 0.14), rgb(0 0 0 / 0.35));')
+  )
+  const start = readSource('src/components/Bill/Start.vue')
+  assert.ok(start.includes('filter: drop-shadow(0 8px 10px var(--landing-dish-shadow));'))
+  assert.ok(start.includes('filter: drop-shadow(4px 10px 14px var(--landing-paper-shadow));'))
+  assert.equal(css.match(/light-dark\(/g)?.length, 35 + 19 + 1 + 2)
 })
 
 test('theme.css has the variants that Reka UI needs', () => {

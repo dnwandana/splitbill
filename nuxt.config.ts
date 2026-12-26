@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite'
 import { retryFetch } from './scripts/font-retry'
+import { THEME_SCRIPT } from './src/utils/theme'
 
 // @nuxt/fonts reads the metrics of Satoshi with one attempt, so one lost connection stops the build.
 globalThis.fetch = retryFetch(globalThis.fetch, 'cdn.fontshare.com')
@@ -75,6 +76,11 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'en' },
+      link: [
+        { rel: 'icon', type: 'image/svg+xml', sizes: 'any', href: '/favicon.svg' }
+      ],
+      // Sets the saved theme before the first paint. The default position of the entry is the head.
+      script: [{ key: 'theme', textContent: THEME_SCRIPT }],
       // viewport-fit=cover sets env(safe-area-inset-bottom) for the bottom area
       viewport: 'width=device-width, initial-scale=1, viewport-fit=cover'
     }

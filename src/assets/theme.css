@@ -1,111 +1,128 @@
-/* The receipt colors follow the system theme. */
+/* The colors follow the system theme. The data-theme attribute of the html element forces light or dark. */
 
 :root {
   color-scheme: light dark;
   --radius: 0.375rem;
-  --background: #e9e4da;
-  --card: #fffdf8;
-  --popover: #fffdf8;
-  --foreground: #26221c;
-  --card-foreground: #26221c;
-  --popover-foreground: #26221c;
-  --accent-foreground: #26221c;
-  --secondary-foreground: #26221c;
-  --muted-foreground: #6a6357;
-  --primary: #a84a2d;
-  --primary-foreground: #ffffff;
-  --border: #bdb4a2;
-  --input: #877d69;
-  --accent: #f1ebdf;
-  --muted: #f1ebdf;
-  --secondary: #f1ebdf;
-  --destructive: #9b2c1a;
-  --success: #2f6a35;
-  --ring: #26221c;
-  --person-1-bg: #d9e1e6;
-  --person-1-fg: #35505f;
-  --person-2-bg: #ecd8cb;
-  --person-2-fg: #7a4029;
-  --person-3-bg: #e4d8df;
-  --person-3-fg: #6a4259;
-  --person-4-bg: #dfe1cb;
-  --person-4-fg: #4f5626;
-  --person-5-bg: #eddfbd;
-  --person-5-fg: #6b4e12;
-  --person-6-bg: #d3e2dc;
-  --person-6-fg: #2c5a4e;
-  --person-7-bg: #dcdae6;
-  --person-7-fg: #4b4768;
-  --person-8-bg: #e2dacd;
-  --person-8-fg: #564a3a;
+
+  /* Each dark value exists one time. The :root block and the .bill-view block read it. */
+  --dark-background: #171512;
+  --dark-card: #262320;
+  --dark-popover: #262320;
+  --dark-foreground: #ece6da;
+  --dark-card-foreground: #ece6da;
+  --dark-popover-foreground: #ece6da;
+  --dark-accent-foreground: #ece6da;
+  --dark-secondary-foreground: #ece6da;
+  --dark-muted-foreground: #a79f90;
+  --dark-primary: #e58a69;
+  --dark-primary-foreground: #1d120c;
+  --dark-border: #5a5347;
+  --dark-input: #857c6b;
+  --dark-accent: #332e29;
+  --dark-muted: #332e29;
+  --dark-secondary: #332e29;
+  --dark-destructive: #eea08d;
+  --dark-success: #9cc7a0;
+  --dark-ring: #ece6da;
+  --dark-person-1-bg: #2f3c44;
+  --dark-person-1-fg: #b9cdd8;
+  --dark-person-2-bg: #46332a;
+  --dark-person-2-fg: #e6b9a3;
+  --dark-person-3-bg: #40323b;
+  --dark-person-3-fg: #d9b9cb;
+  --dark-person-4-bg: #383a28;
+  --dark-person-4-fg: #cdd1a4;
+  --dark-person-5-bg: #41361f;
+  --dark-person-5-fg: #e0c88f;
+  --dark-person-6-bg: #2a3d38;
+  --dark-person-6-fg: #a9cfc3;
+  --dark-person-7-bg: #363447;
+  --dark-person-7-fg: #c6c2e0;
+  --dark-person-8-bg: #3b352c;
+  --dark-person-8-fg: #d3c6b2;
+
+  --background: light-dark(#e9e4da, var(--dark-background));
+  --card: light-dark(#fffdf8, var(--dark-card));
+  --popover: light-dark(#fffdf8, var(--dark-popover));
+  --foreground: light-dark(#26221c, var(--dark-foreground));
+  --card-foreground: light-dark(#26221c, var(--dark-card-foreground));
+  --popover-foreground: light-dark(#26221c, var(--dark-popover-foreground));
+  --accent-foreground: light-dark(#26221c, var(--dark-accent-foreground));
+  --secondary-foreground: light-dark(#26221c, var(--dark-secondary-foreground));
+  --muted-foreground: light-dark(#6a6357, var(--dark-muted-foreground));
+  --primary: light-dark(#a84a2d, var(--dark-primary));
+  --primary-foreground: light-dark(#ffffff, var(--dark-primary-foreground));
+  --border: light-dark(#bdb4a2, var(--dark-border));
+  --input: light-dark(#877d69, var(--dark-input));
+  --accent: light-dark(#f1ebdf, var(--dark-accent));
+  --muted: light-dark(#f1ebdf, var(--dark-muted));
+  --secondary: light-dark(#f1ebdf, var(--dark-secondary));
+  --destructive: light-dark(#9b2c1a, var(--dark-destructive));
+  --success: light-dark(#2f6a35, var(--dark-success));
+  --ring: light-dark(#26221c, var(--dark-ring));
+  --person-1-bg: light-dark(#d9e1e6, var(--dark-person-1-bg));
+  --person-1-fg: light-dark(#35505f, var(--dark-person-1-fg));
+  --person-2-bg: light-dark(#ecd8cb, var(--dark-person-2-bg));
+  --person-2-fg: light-dark(#7a4029, var(--dark-person-2-fg));
+  --person-3-bg: light-dark(#e4d8df, var(--dark-person-3-bg));
+  --person-3-fg: light-dark(#6a4259, var(--dark-person-3-fg));
+  --person-4-bg: light-dark(#dfe1cb, var(--dark-person-4-bg));
+  --person-4-fg: light-dark(#4f5626, var(--dark-person-4-fg));
+  --person-5-bg: light-dark(#eddfbd, var(--dark-person-5-bg));
+  --person-5-fg: light-dark(#6b4e12, var(--dark-person-5-fg));
+  --person-6-bg: light-dark(#d3e2dc, var(--dark-person-6-bg));
+  --person-6-fg: light-dark(#2c5a4e, var(--dark-person-6-fg));
+  --person-7-bg: light-dark(#dcdae6, var(--dark-person-7-bg));
+  --person-7-fg: light-dark(#4b4768, var(--dark-person-7-fg));
+  --person-8-bg: light-dark(#e2dacd, var(--dark-person-8-bg));
+  --person-8-fg: light-dark(#564a3a, var(--dark-person-8-fg));
+
+  /* The shadows of the landing scene. */
+  --landing-dish-shadow: light-dark(rgb(53 27 16 / 0.18), rgb(0 0 0 / 0.35));
+  --landing-paper-shadow: light-dark(rgb(43 37 25 / 0.14), rgb(0 0 0 / 0.35));
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #171512;
-    --card: #262320;
-    --popover: #262320;
-    --foreground: #ece6da;
-    --card-foreground: #ece6da;
-    --popover-foreground: #ece6da;
-    --accent-foreground: #ece6da;
-    --secondary-foreground: #ece6da;
-    --muted-foreground: #a79f90;
-    --primary: #e58a69;
-    --primary-foreground: #1d120c;
-    --border: #5a5347;
-    --input: #857c6b;
-    --accent: #332e29;
-    --muted: #332e29;
-    --secondary: #332e29;
-    --destructive: #eea08d;
-    --success: #9cc7a0;
-    --ring: #ece6da;
-    --person-1-bg: #2f3c44;
-    --person-1-fg: #b9cdd8;
-    --person-2-bg: #46332a;
-    --person-2-fg: #e6b9a3;
-    --person-3-bg: #40323b;
-    --person-3-fg: #d9b9cb;
-    --person-4-bg: #383a28;
-    --person-4-fg: #cdd1a4;
-    --person-5-bg: #41361f;
-    --person-5-fg: #e0c88f;
-    --person-6-bg: #2a3d38;
-    --person-6-fg: #a9cfc3;
-    --person-7-bg: #363447;
-    --person-7-fg: #c6c2e0;
-    --person-8-bg: #3b352c;
-    --person-8-fg: #d3c6b2;
+/* Keep these selectors. Their specificity wins over the :root rule that the build generates. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Paper is light, also with a forced dark theme. */
+@media print {
+  :root[data-theme] {
+    color-scheme: light;
   }
 }
 
-@media (prefers-color-scheme: light) {
-  .bill-view {
-    --background: #f6f2e6;
-    --card: #fffef8;
-    --popover: #fffef8;
-    --foreground: #183c32;
-    --card-foreground: #183c32;
-    --popover-foreground: #183c32;
-    --accent-foreground: #183c32;
-    --secondary-foreground: #183c32;
-    --muted-foreground: #6a6357;
-    --primary: #b43819;
-    --primary-foreground: #ffffff;
-    --border: #bdb4a2;
-    --input: #877d69;
-    --accent: #f1ebdf;
-    --muted: #f1ebdf;
-    --secondary: #f1ebdf;
-    --destructive: #9b2c1a;
-    --success: #2f6a35;
-    --ring: #183c32;
-  }
+/* The bill views have their own light palette. The dark palette is the same on each page. */
+.bill-view {
+  --background: light-dark(#f6f2e6, var(--dark-background));
+  --card: light-dark(#fffef8, var(--dark-card));
+  --popover: light-dark(#fffef8, var(--dark-popover));
+  --foreground: light-dark(#183c32, var(--dark-foreground));
+  --card-foreground: light-dark(#183c32, var(--dark-card-foreground));
+  --popover-foreground: light-dark(#183c32, var(--dark-popover-foreground));
+  --accent-foreground: light-dark(#183c32, var(--dark-accent-foreground));
+  --secondary-foreground: light-dark(#183c32, var(--dark-secondary-foreground));
+  --muted-foreground: light-dark(#6a6357, var(--dark-muted-foreground));
+  --primary: light-dark(#b43819, var(--dark-primary));
+  --primary-foreground: light-dark(#ffffff, var(--dark-primary-foreground));
+  --border: light-dark(#bdb4a2, var(--dark-border));
+  --input: light-dark(#877d69, var(--dark-input));
+  --accent: light-dark(#f1ebdf, var(--dark-accent));
+  --muted: light-dark(#f1ebdf, var(--dark-muted));
+  --secondary: light-dark(#f1ebdf, var(--dark-secondary));
+  --destructive: light-dark(#9b2c1a, var(--dark-destructive));
+  --success: light-dark(#2f6a35, var(--dark-success));
+  --ring: light-dark(#183c32, var(--dark-ring));
+}
 
-  body:has(.bill-view) {
-    background-color: #f6f2e6;
-  }
+body:has(.bill-view) {
+  background-color: light-dark(#f6f2e6, var(--dark-background));
 }
 
 .bill-view {

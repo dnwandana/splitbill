@@ -1,6 +1,8 @@
 <script lang="ts" setup>
-import { onMounted, useTemplateRef } from 'vue'
+import { onMounted, useId, useTemplateRef } from 'vue'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { useTheme } from '../composables/useTheme'
 import { useVisitStats } from '../composables/useVisitStats'
 
 const TITLE = 'What happens with your data - SplitBill'
@@ -11,6 +13,9 @@ useHead({ link: [{ rel: 'canonical', href: 'https://splitbill.wandana.dev/privac
 
 const { isConfigured } = useVisitStats()
 const router = useRouter()
+const { isVisitOnly } = useTheme()
+const themeId = useId()
+const themeTextId = `${themeId}-state`
 
 // The heading gets the focus after a change of page, not on the first load.
 const isFirstLoad = useNuxtApp().isHydrating
@@ -42,6 +47,17 @@ function back() {
         <hr class="my-3.5 border-t-[1.5px] border-dashed">
         <CountSwitch />
       </template>
+
+      <hr class="my-3.5 border-t-[1.5px] border-dashed">
+      <div class="flex min-h-11 flex-wrap items-center justify-between gap-2.5">
+        <div>
+          <Label :for="themeId" class="min-h-6">Color theme</Label>
+          <p :id="themeTextId" class="text-[13px] text-muted-foreground">
+            {{ isVisitOnly ? 'For this visit only. Your browser blocks the storage.' : '' }}
+          </p>
+        </div>
+        <ThemeSelect :id="themeId" :described-by="themeTextId" />
+      </div>
 
       <hr class="my-3.5 border-t-[1.5px] border-dashed">
       <h2 class="font-bold">The photo</h2>
@@ -107,7 +123,7 @@ function back() {
       <!-- The vertical padding makes each link 44 px high and does not move the lines. -->
       <template v-if="isConfigured">
         <p class="mt-1 text-[13px]">
-          SplitBill stores one value in your browser: "Off", when you turn the switch off. "On" removes it.
+          SplitBill stores two values in your browser: "Off", when you turn the switch off, and your color theme, when you select Light or Dark. "On" and "System" remove them.
           If a file of the page does not load, the browser keeps a time for this tab, to reload the page only one time.
         </p>
         <p class="mt-1.5 text-[13px]">
@@ -119,7 +135,7 @@ function back() {
         </p>
       </template>
       <p v-else class="mt-1 text-[13px]">
-        SplitBill stores no data of yours in your browser. If a file of the page does not load, the browser keeps a
+        SplitBill stores one value in your browser: your color theme, when you select Light or Dark. "System" removes it. If a file of the page does not load, the browser keeps a
         time for this tab, to reload the page only one time. SplitBill uses OpenRouter to read the photo.
       </p>
     </ReceiptPaper>

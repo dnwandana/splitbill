@@ -52,7 +52,7 @@ function continueBill() {
     @drop.prevent="dropPhoto"
   >
     <div class="mb-3 flex items-center justify-between gap-3">
-      <span class="flex items-center gap-2 font-bold">
+      <span class="flex shrink-0 items-center gap-2 font-bold">
         <svg
           aria-hidden="true"
           focusable="false"
@@ -65,7 +65,11 @@ function continueBill() {
         </svg>
         SplitBill
       </span>
-      <NativeSelect v-model="currency" aria-label="Currency">
+      <NativeSelect
+        v-model="currency"
+        aria-label="Currency"
+        class="w-64 max-w-full"
+      >
         <NativeSelectOption
           v-for="option in CURRENCY_OPTIONS"
           :key="option.value"
@@ -142,24 +146,27 @@ function continueBill() {
               <span class="font-mono text-[0.93em] tabular-nums">$83.00</span>
             </p>
           </ReceiptPaper>
-
-          <p
-            class="mt-5 px-1 font-mono text-[12.5px] leading-normal font-medium text-foreground"
-          >
-            <template v-if="umamiWebsiteId">
-              This visit is counted, without cookies. Your names, items, and
-              amounts are not.
-            </template>
-            <!-- The vertical padding makes the link 44 px high and does not move the lines. -->
-            <NuxtLink
-              to="/privacy"
-              class="py-3.5 text-foreground underline underline-offset-[3px]"
-            >
-              {{ umamiWebsiteId ? 'Privacy and off switch' : 'Privacy' }}
-            </NuxtLink>
-          </p>
         </div>
       </div>
+    </div>
+
+    <div
+      class="mt-6 flex flex-col items-start gap-3.5 lg:flex-row lg:items-center lg:justify-between lg:gap-6"
+    >
+      <p class="text-[13px] leading-normal text-foreground">
+        <template v-if="umamiWebsiteId">
+          This visit is counted, without cookies. Your names, items, and amounts
+          are not.
+        </template>
+        <!-- The vertical padding makes the link 44 px high and does not move the lines. -->
+        <NuxtLink
+          to="/privacy"
+          class="py-3.5 text-foreground underline underline-offset-[3px]"
+        >
+          {{ umamiWebsiteId ? 'Privacy and off switch' : 'Privacy' }}
+        </NuxtLink>
+      </p>
+      <ThemeSelect />
     </div>
 
     <ConfirmDialog
@@ -209,7 +216,7 @@ function continueBill() {
   width: min(58%, 230px);
   height: auto;
   transform: rotate(12deg);
-  filter: drop-shadow(0 8px 10px rgb(53 27 16 / 0.18));
+  filter: drop-shadow(0 8px 10px var(--landing-dish-shadow));
 }
 
 .landing-paper-wrap {
@@ -217,16 +224,6 @@ function continueBill() {
   z-index: 1;
   width: min(100%, 330px);
   transform: rotate(-3deg);
-  filter: drop-shadow(4px 10px 14px rgb(43 37 25 / 0.14));
-}
-
-@media (prefers-color-scheme: dark) {
-  .landing-dish {
-    filter: drop-shadow(0 8px 10px rgb(0 0 0 / 0.35));
-  }
-
-  .landing-paper-wrap {
-    filter: drop-shadow(4px 10px 14px rgb(0 0 0 / 0.35));
-  }
+  filter: drop-shadow(4px 10px 14px var(--landing-paper-shadow));
 }
 </style>
