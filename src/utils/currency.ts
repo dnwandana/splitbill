@@ -47,6 +47,7 @@ export function getRegionFromLocale(locale: string): string | null {
 const EUR_REGIONS = new Set<string>([
   'AT',
   'BE',
+  'BG',
   'HR',
   'CY',
   'EE',
@@ -94,7 +95,6 @@ const REGION_TO_CURRENCY: Record<string, string> = {
   PL: 'PLN',
   HU: 'HUF',
   RO: 'RON',
-  BG: 'BGN',
   IS: 'ISK',
   RU: 'RUB',
   UA: 'UAH',
@@ -183,3 +183,51 @@ export function formatCurrencyAmount(
     return `$${value.toFixed(2)}`
   }
 }
+
+/** Returns the number of decimals that `Intl` shows for the currency. */
+export function currencyDigits(currency: string): number {
+  try {
+    const format = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency
+    })
+    return format.resolvedOptions().maximumFractionDigits ?? 2
+  } catch {
+    return 2
+  }
+}
+
+export const CURRENCY_OPTIONS: readonly { label: string; value: string }[] = [
+  { label: 'US Dollar (USD)', value: 'USD' },
+  { label: 'Euro (EUR)', value: 'EUR' },
+  { label: 'British Pound (GBP)', value: 'GBP' },
+  { label: 'Japanese Yen (JPY)', value: 'JPY' },
+  { label: 'Australian Dollar (AUD)', value: 'AUD' },
+  { label: 'Canadian Dollar (CAD)', value: 'CAD' },
+  { label: 'Singapore Dollar (SGD)', value: 'SGD' },
+  { label: 'Indonesian Rupiah (IDR)', value: 'IDR' },
+  { label: 'Malaysian Ringgit (MYR)', value: 'MYR' },
+  { label: 'Thai Baht (THB)', value: 'THB' },
+  { label: 'Philippine Peso (PHP)', value: 'PHP' },
+  { label: 'Indian Rupee (INR)', value: 'INR' },
+  { label: 'Chinese Yuan (CNY)', value: 'CNY' },
+  { label: 'Korean Won (KRW)', value: 'KRW' },
+  { label: 'Hong Kong Dollar (HKD)', value: 'HKD' },
+  { label: 'New Taiwan Dollar (TWD)', value: 'TWD' },
+  { label: 'New Zealand Dollar (NZD)', value: 'NZD' },
+  { label: 'Swiss Franc (CHF)', value: 'CHF' },
+  { label: 'Swedish Krona (SEK)', value: 'SEK' },
+  { label: 'Norwegian Krone (NOK)', value: 'NOK' },
+  { label: 'Danish Krone (DKK)', value: 'DKK' },
+  { label: 'Polish Zloty (PLN)', value: 'PLN' },
+  { label: 'Czech Koruna (CZK)', value: 'CZK' },
+  { label: 'Hungarian Forint (HUF)', value: 'HUF' },
+  { label: 'Turkish Lira (TRY)', value: 'TRY' },
+  { label: 'South African Rand (ZAR)', value: 'ZAR' },
+  { label: 'Brazilian Real (BRL)', value: 'BRL' },
+  { label: 'Mexican Peso (MXN)', value: 'MXN' },
+  { label: 'Israeli Shekel (ILS)', value: 'ILS' },
+  { label: 'UAE Dirham (AED)', value: 'AED' },
+  { label: 'Saudi Riyal (SAR)', value: 'SAR' },
+  { label: 'Vietnamese Dong (VND)', value: 'VND' }
+]
