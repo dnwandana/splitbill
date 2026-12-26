@@ -62,7 +62,7 @@ cp .env.example .env
 
 ```env
 OPENROUTER_API_KEY=your_openrouter_api_key_here
-COMPLETION_MODEL=qwen/qwen3-vl-8b-instruct
+COMPLETION_MODEL=deepseek/deepseek-v4.1-flash-1214
 # Optional. Leave it empty to disable analytics.
 UMAMI_WEBSITE_ID=
 ```
@@ -72,7 +72,7 @@ UMAMI_WEBSITE_ID=
 | Variable             | Description                                                                        | Required |
 | -------------------- | ---------------------------------------------------------------------------------- | -------- |
 | `OPENROUTER_API_KEY`  | API key from [OpenRouter](https://openrouter.ai/).                                          | Yes      |
-| `COMPLETION_MODEL`    | Model with vision and structured output, from a provider with zero data retention. If no such provider exists for the model, each parse fails with `502`. Example: `qwen/qwen3-vl-8b-instruct` | Yes      |
+| `COMPLETION_MODEL`    | Model with vision and structured output, from a provider with zero data retention. If no such provider exists for the model, each parse fails with `502`. Example: `deepseek/deepseek-v4.1-flash-1214` | Yes      |
 | `UMAMI_WEBSITE_ID`    | Website ID for Umami analytics (cookie-free). The build uses it as the default. Leave empty to disable. | No       |
 | `NUXT_PUBLIC_UMAMI_WEBSITE_ID` | Run-time override of `UMAMI_WEBSITE_ID`. An empty value disables Umami. `docker-compose.yml` sets it from `UMAMI_WEBSITE_ID`, so Docker users change nothing. | No       |
 | `NUXT_PUBLIC_UMAMI_DOMAIN` | The domain that the tracker counts. Default: `splitbill.wandana.dev`. Set it to your own domain when you host the app yourself. | No       |
@@ -123,7 +123,7 @@ If you prefer to manage the container manually:
 docker build -t splitbill .
 docker run -p 3000:3000 \
   -e OPENROUTER_API_KEY=your_key \
-  -e COMPLETION_MODEL=qwen/qwen3-vl-8b-instruct \
+  -e COMPLETION_MODEL=deepseek/deepseek-v4.1-flash-1214 \
   --name splitbill \
   splitbill
 ```
