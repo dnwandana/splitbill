@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { test, expect, sampleReceipt } from './fixtures'
 import { openResults } from './walk'
 
@@ -54,4 +55,77 @@ test('no tax line with a tax of 0, and a person with no items', async ({ app, pa
   await expect(page.getByTestId('paper').nth(0)).toContainText('$188.00')
   await expect(page.getByTestId('paper').nth(1)).toContainText('No items')
   await expect(page.getByTestId('paper').nth(1)).toContainText('$0.00')
+})
+
+/** Checks the frame of Results at 1280 px. The gutters are 18 px, the gap is 24 px, the summary is 300 px. */
+async function checkDesktopFrame(page: Page) {
+  const view = await page.evaluate(() => document.documentElement.clientWidth)
+  const left = (view - 1180) / 2 + 18
+  const right = view - left
+  const listRight = right - 300 - 24
+
+  const back = (await page.getByRole('button', { name: 'Back' }).boundingBox())!
+  expect(back.x).toBeGreaterThanOrEqual(left - 17)
+  expect(back.x).toBeLessThanOrEqual(left + 1)
+  const step = (await page.getByText('Step 5 of 5', { exact: true }).boundingBox())!
+  expect(Math.abs(step.x + step.width - right)).toBeLessThanOrEqual(1)
+
+  const title = page.getByRole('heading', { level: 1, name: 'Who pays what' })
+  const [box, text] = await title.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const inner = range.getBoundingClientRect()
+    const outer = el.getBoundingClientRect()
+    return [{ x: outer.x, width: outer.width }, { x: inner.x, width: inner.width }] as const
+  })
+  expect(Math.abs(box.width - text.width)).toBeLessThanOrEqual(1)
+  expect(Math.abs(box.x + box.width / 2 - view / 2)).toBeLessThanOrEqual(1)
+
+  const papers = await page.getByTestId('paper').all()
+  expect(papers.length).toBeGreaterThan(0)
+  for (const paper of papers) {
+    const edge = (await paper.boundingBox())!
+    expect(edge.x).toBeGreaterThanOrEqual(left - 1)
+    expect(edge.x + edge.width).toBeLessThanOrEqual(listRight + 1)
+  }
+
+  const area = page.getByTestId('bottom-area')
+  await expect(area).toHaveCSS('position', 'sticky')
+  await expect(area).toHaveCSS('top', '18px')
+  await expect(area).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  const aside = (await area.boundingBox())!
+  expect(Math.abs(aside.x - (right - 300))).toBeLessThanOrEqual(1)
+  expect(Math.abs(aside.width - 300)).toBeLessThanOrEqual(1)
+  const first = (await page.getByTestId('paper').first().boundingBox())!
+  expect(Math.abs(aside.y - first.y)).toBeLessThanOrEqual(24)
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.style.scrollPaddingBottom))
+    .toBe('0px')
+}
+
+test('at 1280 px, 3 people: the summary is a sticky column at the right', async ({ app, page }) => {
+  // The low window makes the page longer than the window.
+  await page.setViewportSize({ width: 1280, height: 520 })
+  await openResults(app, page)
+  await expect(page.getByTestId('paper')).toHaveCount(3)
+  await checkDesktopFrame(page)
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+  await expect
+    .poll(async () => Math.abs((await page.getByTestId('bottom-area').boundingBox())!.y - 18))
+    .toBeLessThanOrEqual(1)
+})
+
+test('at 1280 px, 5 people: the one paper stays in the list column', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const names = ['Ana', 'Ben', 'Chloe', 'Dewi', 'Eko']
+  await openResults(app, page, names, {
+    'Nasi Goreng Special': ['Ana', 'Ben', 'Dewi'],
+    'Chicken Satay': ['Ben'],
+    'Iced Lemon Tea': names,
+    'Fried Tofu': ['Eko', 'Chloe', 'Ana']
+  })
+  await expect(page.getByTestId('paper')).toHaveCount(1)
+  await expect(page.locator('main button[aria-expanded]')).toHaveCount(5)
+  await checkDesktopFrame(page)
 })

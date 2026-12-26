@@ -125,3 +125,40 @@ test('one click removes a name in either column', async ({ app, page }) => {
     await expect(remove).toHaveCount(0)
   }
 })
+
+test('at 1280 px the form is above the list, in one centered column', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openPeople(app, page)
+  await addPeople(page, ['Ana', 'Ben', 'Chloe'])
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  const field = (await page.getByLabel('Add a name').boundingBox())!
+  const paper = (await page.getByTestId('paper').boundingBox())!
+  const main = (await page.getByRole('button', { name: 'Check the items' }).boundingBox())!
+  expect(field.y + field.height).toBeLessThanOrEqual(paper.y)
+  expect(Math.abs(field.x - paper.x)).toBeLessThanOrEqual(1)
+  expect(Math.abs(main.x - paper.x)).toBeLessThanOrEqual(1)
+  // 40rem is 640 px.
+  expect(Math.abs(paper.width - 640)).toBeLessThanOrEqual(1)
+  const center = await page.evaluate(() => document.documentElement.clientWidth / 2)
+  expect(Math.abs(paper.x + paper.width / 2 - center)).toBeLessThanOrEqual(1)
+})
+
+test('at 1280 px the title is centered, and its box is as wide as its text', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openPeople(app, page)
+  const title = page.getByRole('heading', { level: 1, name: 'Who is at the table?' })
+  await expect(title).toBeFocused()
+  const [box, text, center] = await title.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const inner = range.getBoundingClientRect()
+    const outer = el.getBoundingClientRect()
+    return [
+      { x: outer.x, width: outer.width },
+      { x: inner.x, width: inner.width },
+      document.documentElement.clientWidth / 2
+    ] as const
+  })
+  expect(Math.abs(box.width - text.width)).toBeLessThanOrEqual(1)
+  expect(Math.abs(box.x + box.width / 2 - center)).toBeLessThanOrEqual(1)
+})

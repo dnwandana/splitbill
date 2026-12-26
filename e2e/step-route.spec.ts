@@ -47,10 +47,10 @@ test('manual entry has four steps and Back returns to Start', async ({
   page
 }) => {
   await app.open()
-  await expect(page.getByText(/^Step \d of \d$/)).toHaveCount(0)
+  await expect(page.getByText(/^\s*Step \d of \d\s*$/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Enter the items by hand' }).click()
   await expect(page.getByText('Step 1 of 4', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByText(/^Step \d of \d$/)).toHaveCount(0)
+  await expect(page.getByText(/^\s*Step \d of \d\s*$/)).toHaveCount(0)
 })

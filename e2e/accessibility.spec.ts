@@ -1,10 +1,11 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Locator, Page } from '@playwright/test'
-import { test, expect, samplePhoto, sampleReceipt } from './fixtures'
+import { test, expect, samplePhoto, sampleReceipt, type AppFixture } from './fixtures'
 import { addPeople as typePeople, assignAll, choosePhoto as setPhoto, openPeople, openReview, SAMPLE_SHARES } from './walk'
 
 const EIGHT = ['Ana', 'Ben', 'Chloe', 'Dewi', 'Eko', 'Maximilian', 'Gita', 'Hadi']
 const PHONE = { width: 360, height: 740 }
+const DESKTOP = { width: 1280, height: 800 }
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' })
 const heading = (page: Page) => page.getByRole('heading', { level: 1 })
@@ -71,14 +72,51 @@ test('actions clear text input and short windows', async ({ app, page }) => {
     .toBeLessThan(1)
   const box = (await action.boundingBox())!
   const width = page.viewportSize()!.width
-  if (width >= 1024) expect(box.x).toBeGreaterThanOrEqual(width / 2)
-  else expect(box.y + box.height).toBeLessThanOrEqual(740)
+  if (width >= 1024) {
+    const paper = (await page.getByTestId('paper').boundingBox())!
+    expect(Math.abs(box.x - paper.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(box.width - paper.width)).toBeLessThanOrEqual(1)
+  }
+  else {
+    expect(box.y + box.height).toBeLessThanOrEqual(740)
+  }
   await page.setViewportSize({ width: 740, height: 480 })
   await expect(area).toHaveCSS('position', 'static')
   await expect.poll(() => page.evaluate(() => document.documentElement.style.scrollPaddingBottom)).toBe('0px')
   await page.setViewportSize({ width: 740, height: 360 })
   await expect(area).toHaveCSS('position', 'static')
   await noSidewaysScroll(page)
+})
+
+test('20 people leave the main button in the window at 1280 × 800', async ({ app, page }) => {
+  await page.setViewportSize(DESKTOP)
+  await app.open()
+  await button(page, 'Enter the items by hand').click()
+  await typePeople(page, Array.from({ length: 20 }, (_, i) => `Person ${i + 1}`))
+  await expect(page.getByLabel('Name of person 20')).toBeVisible()
+  // The area is static while a text field has the focus.
+  await page.getByLabel('Add a name').blur()
+  await expect(page.getByTestId('bottom-area')).toHaveCSS('position', 'sticky')
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(DESKTOP.height)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  const box = (await button(page, 'Check the items').boundingBox())!
+  expect(box.y).toBeGreaterThanOrEqual(0)
+  expect(box.y + box.height).toBeLessThanOrEqual(DESKTOP.height)
+})
+
+test('a short page has the main button directly below the content at 1280 × 800', async ({ app, page }) => {
+  await page.setViewportSize(DESKTOP)
+  await app.open()
+  await button(page, 'Enter the items by hand').click()
+  await typePeople(page, ['Ana', 'Ben', 'Chloe'])
+  await page.getByLabel('Add a name').blur()
+  await expect(page.getByTestId('bottom-area')).toHaveCSS('position', 'sticky')
+  const paper = (await page.getByTestId('paper').boundingBox())!
+  const box = (await button(page, 'Check the items').boundingBox())!
+  const gap = box.y - (paper.y + paper.height)
+  expect(gap).toBeGreaterThanOrEqual(0)
+  expect(gap).toBeLessThanOrEqual(40)
+  expect(box.y + box.height).toBeLessThan(DESKTOP.height - 80)
 })
 
 test('8 people split a bill with the keyboard only', async ({ app, page }) => {
@@ -151,64 +189,90 @@ async function check(page: Page) {
   await noSidewaysScroll(page)
 }
 
+const DARK_CANVAS = 'rgb(23, 21, 18)'
+
+/** Opens each page and runs axe. With `forceDark`, the select on Privacy sets the Dark theme first. */
+async function tour(app: AppFixture, page: Page, forceDark = false) {
+  app.replyWith({ status: 422 }, {})
+  await app.open()
+  await check(page)
+
+  await page.getByRole('link', { name: /Privacy/ }).click()
+  await expect(page).toHaveURL(/\/privacy/)
+  await expect(heading(page)).toBeVisible()
+  if (forceDark) {
+    await page.getByRole('combobox', { name: 'Color theme' }).selectOption('dark')
+    await expect(page.locator('body')).toHaveCSS('background-color', DARK_CANVAS)
+  }
+  await check(page)
+  await button(page, 'Back').click()
+  if (forceDark) {
+    // The first check of the start page had the light colors.
+    await expect(button(page, 'Enter the items by hand')).toBeVisible()
+    await expect(page.locator('body')).toHaveCSS('background-color', DARK_CANVAS)
+    await check(page)
+  }
+
+  await setPhoto(page)
+  await check(page)
+  await button(page, 'Use this photo').click()
+  await expect(page).toHaveURL(/step=people/)
+  await expect(button(page, 'Try the same photo again')).toBeVisible()
+  await typePeople(page, ['Ana', 'Ben', 'Chloe'])
+  await check(page)
+  await button(page, 'Try the same photo again').click()
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  await expect(button(page, 'Try the same photo again')).toHaveCount(0)
+  await check(page)
+
+  await button(page, 'Check the items').click()
+  await expect(page).toHaveURL(/step=review/)
+  await check(page)
+  await button(page, /Nasi Goreng Special/).click()
+  const price = page.getByLabel('Price for one')
+  await expect(price).toBeVisible()
+  await check(page)
+  await price.fill('12,345.6.7')
+  await expect(price).toHaveAttribute('aria-invalid', 'true')
+  await check(page)
+  await price.fill('45')
+  await button(page, 'The items are correct').click()
+
+  await expect(page).toHaveURL(/step=assign/)
+  await check(page)
+  await assignAll(page, SAMPLE_SHARES)
+  await expect(button(page, 'See who pays what')).toBeVisible()
+  await check(page)
+  await button(page, 'See who pays what').click()
+  await expect(page).toHaveURL(/step=results/)
+  await check(page)
+
+  // The browser asks before it leaves a bill that is not shared.
+  page.on('dialog', dialog => dialog.accept())
+  await page.goto('https://splitbill.wandana.dev/no-such-page')
+  await expect(heading(page)).toBeVisible()
+  // The error page has no control. The head script gives it the saved theme.
+  if (forceDark) await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await check(page)
+}
+
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const width of [360, 1280]) {
     test(`axe finds no serious problem, ${colorScheme}, ${width} px`, async ({ app, page }) => {
       test.slow()
       await page.setViewportSize({ width, height: width === 360 ? 740 : 800 })
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-      app.replyWith({ status: 422 }, {})
-      await app.open()
-      await check(page)
-
-      await page.getByRole('link', { name: /Privacy/ }).click()
-      await expect(page).toHaveURL(/\/privacy/)
-      await expect(heading(page)).toBeVisible()
-      await check(page)
-      await button(page, 'Back').click()
-
-      await setPhoto(page)
-      await check(page)
-      await button(page, 'Use this photo').click()
-      await expect(page).toHaveURL(/step=people/)
-      await expect(button(page, 'Try the same photo again')).toBeVisible()
-      await typePeople(page, ['Ana', 'Ben', 'Chloe'])
-      await check(page)
-      await button(page, 'Try the same photo again').click()
-      await expect(page.getByRole('progressbar')).toHaveCount(0)
-      await expect(button(page, 'Try the same photo again')).toHaveCount(0)
-      await check(page)
-
-      await button(page, 'Check the items').click()
-      await expect(page).toHaveURL(/step=review/)
-      await check(page)
-      await button(page, /Nasi Goreng Special/).click()
-      const price = page.getByLabel('Price for one')
-      await expect(price).toBeVisible()
-      await check(page)
-      await price.fill('12,345.6.7')
-      await expect(price).toHaveAttribute('aria-invalid', 'true')
-      await check(page)
-      await price.fill('45')
-      await button(page, 'The items are correct').click()
-
-      await expect(page).toHaveURL(/step=assign/)
-      await check(page)
-      await assignAll(page, SAMPLE_SHARES)
-      await expect(button(page, 'See who pays what')).toBeVisible()
-      await check(page)
-      await button(page, 'See who pays what').click()
-      await expect(page).toHaveURL(/step=results/)
-      await check(page)
-
-      // The browser asks before it leaves a bill that is not shared.
-      page.on('dialog', dialog => dialog.accept())
-      await page.goto('https://splitbill.wandana.dev/no-such-page')
-      await expect(heading(page)).toBeVisible()
-      await check(page)
+      await tour(app, page)
     })
   }
 }
+
+test('axe finds no serious problem, forced Dark on a light system, 1280 px', async ({ app, page }) => {
+  test.slow()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+  await tour(app, page, true)
+})
 
 test('100 items and 20 people fit on a small phone', async ({ app, page }) => {
   test.slow()
@@ -274,6 +338,29 @@ async function hasFocusOutline(page: Page, control: Locator, painted = control) 
   expect(await outline(painted), 'outline with the focus').toBeGreaterThanOrEqual(2)
 }
 
+test('the plus button has the name "Add" and adds a name', async ({ app, page }) => {
+  await openPeople(app, page)
+  const add = button(page, 'Add')
+  await expect(add).toHaveAttribute('type', 'submit')
+  await expect(add).toHaveText('')
+  await expect(add.locator('svg')).toBeVisible()
+  const box = (await add.boundingBox())!
+  expect(box.width).toBeCloseTo(44, 0)
+  expect(box.height).toBeCloseTo(44, 0)
+  // The edge of the button is a real border.
+  await expect(add).toHaveCSS('border-top-width', '1px')
+  await expect(add).not.toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
+
+  const field = page.getByLabel('Add a name')
+  await field.fill('Ana')
+  await add.click()
+  await expect(page.getByLabel('Name of person 1')).toHaveValue('Ana')
+  await expect(field).toBeFocused()
+  await field.fill('Ben')
+  await field.press('Enter')
+  await expect(page.getByLabel('Name of person 2')).toHaveValue('Ben')
+})
+
 test.describe('forced colors show the focus', () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
@@ -289,6 +376,9 @@ test.describe('forced colors show the focus', () => {
     )
     await app.open('/privacy')
     await hasFocusOutline(page, page.getByRole('switch'))
+    const theme = page.getByRole('combobox', { name: 'Color theme' })
+    await expect(theme).toBeEnabled()
+    await hasFocusOutline(page, theme)
   })
 
   test('on a button, an input, a toggle, and an item header', async ({ app, page }) => {
@@ -296,6 +386,7 @@ test.describe('forced colors show the focus', () => {
     await page.setViewportSize(PHONE)
     await openPeople(app, page)
     await hasFocusOutline(page, page.getByLabel('Add a name'))
+    await hasFocusOutline(page, button(page, 'Add'))
     await typePeople(page, ['Ana', 'Ben', 'Chloe', 'Dewi', 'Eko'])
     await expect(page.getByRole('progressbar')).toHaveCount(0)
     await hasFocusOutline(page, button(page, 'Check the items'))

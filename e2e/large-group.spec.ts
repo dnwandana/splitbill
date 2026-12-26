@@ -1,4 +1,6 @@
+import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
+import { box, frameEdges } from './frame'
 import { addPeople, assignAll, assignItem, openAssign, SAMPLE_SHARES } from './walk'
 
 const FIVE = ['Ana', 'Ben', 'Chloe', 'Dewi', 'Eko']
@@ -182,4 +184,92 @@ test('resize keeps focus outside dishes and large totals fit the phone', async (
   await page.evaluate(() => document.fonts.ready.then(() => true))
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
   expect(await person.evaluate(button => button.scrollWidth <= button.clientWidth)).toBe(true)
+})
+
+const near = (actual: number, expected: number) => expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1)
+
+/** Checks the items, the totals, and the button. Returns the box of the items paper. */
+async function expectItemsAndTotals(page: Page, button: string) {
+  const edges = await frameEdges(page)
+  const papers = page.getByTestId('paper')
+  await expect(papers).toHaveCount(2)
+  await expect(papers.last().getByTestId('amounts')).toHaveCount(1)
+  const items = await box(papers.first())
+  const totals = await box(papers.last())
+  near(totals.x - (items.x + items.width), 24)
+  near(totals.width, 300)
+  near(totals.x + totals.width, edges.right)
+  // The top row spans the frame, and the title is in the center.
+  const step = await box(page.getByText(/^\s*Step \d of \d\s*$/))
+  near(step.x + step.width, edges.right)
+  const back = await box(page.getByRole('button', { name: 'Back' }))
+  expect(back.x).toBeGreaterThanOrEqual(edges.left - 17)
+  expect(back.x).toBeLessThanOrEqual(edges.left + 1)
+  const title = await box(page.getByRole('heading', { level: 1 }))
+  near(title.x + title.width / 2, edges.center)
+  expect(title.width).toBeLessThan(600)
+  // No paper is wider than its column.
+  for (const paper of [papers.first(), papers.last()]) {
+    const isInColumn = await paper.evaluate((el) => {
+      const own = el.getBoundingClientRect()
+      const column = el.parentElement!.getBoundingClientRect()
+      return own.left >= column.left - 0.5 && own.right <= column.right + 0.5
+    })
+    expect(isInColumn).toBe(true)
+  }
+  // The button is in the bottom area below the content, at the right, 300 px wide.
+  // On a long page the area stays at the window bottom, so measure at the end of the page.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  const action = await box(page.getByTestId('bottom-area').getByRole('button', { name: button }))
+  near(action.width, 300)
+  near(action.x + action.width, edges.right)
+  const end = await box(papers.first())
+  expect(action.y).toBeGreaterThanOrEqual(end.y + end.height - 1)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  return { edges, items }
+}
+
+test('at 1280 px a bill with a photo has columns of 250 px, the items, and 300 px', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openAssign(app, page, ['Ana', 'Ben', 'Chloe'])
+  const { edges, items } = await expectItemsAndTotals(page, '4 left to assign')
+  const photo = await box(page.getByRole('img', { name: 'Your photo of the receipt' }))
+  near(photo.x, edges.left)
+  near(photo.width, 250)
+  near(items.x - (photo.x + photo.width), 24)
+  near(photo.y, items.y)
+})
+
+test('at 1280 px a manual bill has no empty side column', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await app.open()
+  await page.getByRole('button', { name: 'Enter the items by hand' }).click()
+  await addPeople(page, ['Ana', 'Ben'])
+  await page.getByRole('button', { name: 'Check the items' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Coffee')
+  await page.getByLabel('Price for one').fill('10')
+  await page.getByRole('button', { name: 'The items are correct' }).click()
+  await expect(page).toHaveURL(/step=assign/)
+  const { edges, items } = await expectItemsAndTotals(page, '1 left to assign')
+  await expect(page.getByRole('img', { name: 'Your photo of the receipt' })).toHaveCount(0)
+  near(items.x, edges.left)
+})
+
+test('the side photo appears at 1,024 px, and the weight control keeps the focus', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1023, height: 800 })
+  await openAssign(app, page, ['Ana', 'Ben', 'Chloe'])
+  await assignItem(page, 'Chicken Satay', ['Ana', 'Ben'])
+  await page.getByRole('button', { name: 'Not equal for Chicken Satay' }).click()
+  const more = page.getByRole('button', { name: 'One share more for Ben' })
+  await more.focus()
+  const photo = page.getByRole('img', { name: 'Your photo of the receipt' })
+  // Three people keep all items open, so only the side slot and the totals column change.
+  for (const width of [1024, 1023, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(photo).toHaveCount(width < 1024 ? 0 : 1)
+    await expect(more).toBeFocused()
+    await expect(page.getByRole('button', { name: 'Split Chicken Satay equally' })).toBeVisible()
+  }
+  await more.press('Enter')
+  await expect(page.getByRole('group', { name: 'Ben, 2 shares' })).toBeVisible()
 })

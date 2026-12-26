@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { test, expect, samplePhoto } from './fixtures'
+import { box } from './frame'
 
 const TITLE = 'Can you read each line?'
 
@@ -172,3 +173,102 @@ test('enlargement stays local and returns keyboard focus', async ({ app, page })
   await expect(trigger).toBeFocused()
   expect(app.parseCalls()).toBe(0)
 })
+
+const NOTICE = 'When you continue, SplitBill sends the photo to OpenRouter'
+const PREVIEW = 'The photo of your receipt'
+
+/** Waits until the page shows the photo, so the layout is final. */
+async function photoShown(page: Page, width = 48) {
+  const image = page.getByRole('img', { name: PREVIEW })
+  await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(width)
+  return image
+}
+
+/** Gives the picker a PNG of the given size and opens the Photo step. */
+async function openPhotoOfSize(page: Page, width: number, height: number) {
+  const bytes = await page.evaluate(async ([w, h]) => {
+    const canvas = new OffscreenCanvas(w, h)
+    canvas.getContext('2d')!.fillRect(0, 0, 10, 10)
+    return Array.from(new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()))
+  }, [width, height] as const)
+  await page
+    .getByLabel('Choose a photo', { exact: true })
+    .setInputFiles({ name: 'receipt.png', mimeType: 'image/png', buffer: Buffer.from(bytes) })
+  await expect(page).toHaveURL(/\?step=photo$/)
+}
+
+test('at 1280 px the buttons are beside the photo and below the notice', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await app.open('/')
+  // The photo must be larger than the height limit, as a photo of a camera is.
+  await openPhotoOfSize(page, 1200, 1600)
+  const photo = await box(await photoShown(page, 1200))
+  const notice = await box(page.locator('main').getByText(NOTICE))
+  const use = await box(page.getByRole('button', { name: 'Use this photo' }))
+  const again = await box(page.locator('label', { hasText: 'Take another photo' }))
+  // The box of the image is the visible image. The ratio of the photo is 0.75.
+  expect(photo.width / photo.height).toBeCloseTo(0.75, 1)
+  for (const button of [use, again]) {
+    expect(button.x).toBeGreaterThanOrEqual(photo.x + photo.width)
+    expect(button.y).toBeGreaterThanOrEqual(notice.y + notice.height)
+    expect(button.y + button.height).toBeLessThanOrEqual(photo.y + photo.height)
+    expect(button.y + button.height).toBeLessThanOrEqual(800)
+  }
+  // The text of "Enlarge photo" starts at the left edge of the image, directly below it.
+  const enlarge = page.getByRole('button', { name: 'Enlarge photo' })
+  const text = await enlarge.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    return range.getBoundingClientRect().x
+  })
+  expect(Math.abs(text - photo.x)).toBeLessThanOrEqual(1)
+  const trigger = await box(enlarge)
+  expect(trigger.y).toBeGreaterThanOrEqual(photo.y + photo.height - 1)
+  expect(trigger.y + trigger.height).toBeLessThanOrEqual(800)
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+})
+
+test('the notice is plain text, in the window, and clear of the bottom area', async ({ app, page }) => {
+  await app.open('/')
+  await openPhoto(page)
+  await photoShown(page)
+  const main = page.locator('main#main-content')
+  // A paper holds only bill data.
+  await expect(main.getByTestId('paper')).toHaveCount(0)
+  const notice = main.getByText(NOTICE)
+  await expect(notice).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  expect(await notice.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(13)
+  const text = await box(notice)
+  const area = await box(page.getByTestId('bottom-area'))
+  const overlaps =
+    text.x < area.x + area.width &&
+    area.x < text.x + text.width &&
+    text.y < area.y + area.height &&
+    area.y < text.y + text.height
+  expect(overlaps).toBe(false)
+  // The notice is before the button in the DOM order.
+  const isBefore = await notice.evaluate((el) => {
+    const button = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Use this photo')!
+    return Boolean(el.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+  expect(isBefore).toBe(true)
+})
+
+for (const [shape, width, height] of [
+  ['wide', 4096, 1000],
+  ['tall', 1000, 4096]
+] as const) {
+  test(`a ${shape} photo gives no sideways scroll at 1,024 px`, async ({ app, page }) => {
+    await page.setViewportSize({ width: 1024, height: 800 })
+    await app.open('/')
+    await openPhotoOfSize(page, width, height)
+    const photo = await box(await photoShown(page, width))
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    // The photo does not squeeze the text column. 28rem is 448 px.
+    const hint = await box(page.getByText('A sharp photo gives correct prices.'))
+    expect(hint.width).toBeGreaterThanOrEqual(447)
+    expect(photo.x + photo.width).toBeLessThanOrEqual(hint.x)
+    expect(photo.x).toBeGreaterThanOrEqual(18)
+  })
+}

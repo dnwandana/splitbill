@@ -1,4 +1,6 @@
+import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
+import { box, frameEdges } from './frame'
 import { addPeople, assignAll, openReview } from './walk'
 
 test.use({ viewport: { width: 360, height: 740 } })
@@ -175,4 +177,112 @@ test('photo comparison preserves the price and position', async ({ app, page }) 
   await expect(price).toHaveValue(/^38\.40?$/)
   await expect(page.getByRole('img', { name: 'Your photo of the receipt' })).toBeVisible()
   await expect(thumb).toBeHidden()
+})
+
+/** Checks the top row, the title, and the papers of a step at 1280 px. */
+async function expectDesktopFrame(page: Page) {
+  const edges = await frameEdges(page)
+  const back = await box(page.getByRole('button', { name: 'Back' }))
+  // The Back button has 16 px of padding at the left of its text.
+  expect(back.x).toBeGreaterThanOrEqual(edges.left - 17)
+  expect(back.x).toBeLessThanOrEqual(edges.left + 1)
+  const step = await box(page.getByText(/^\s*Step \d of \d\s*$/))
+  expect(Math.abs(step.x + step.width - edges.right)).toBeLessThanOrEqual(1)
+  const title = await box(page.getByRole('heading', { level: 1 }))
+  expect(Math.abs(title.x + title.width / 2 - edges.center)).toBeLessThanOrEqual(1)
+  expect(title.width).toBeLessThan(600)
+  const papers = page.getByTestId('paper')
+  for (let i = 0; i < (await papers.count()); i++) {
+    const isInColumn = await papers.nth(i).evaluate((el) => {
+      const paper = el.getBoundingClientRect()
+      const column = el.parentElement!.getBoundingClientRect()
+      return paper.left >= column.left - 0.5 && paper.right <= column.right + 0.5
+    })
+    expect(isInColumn).toBe(true)
+  }
+  return edges
+}
+
+const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+test('at 1280 px with a photo, the button is in the editor column', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openReview(app, page, ['Ana'])
+  const edges = await expectDesktopFrame(page)
+  const photo = page.getByRole('img', { name: 'Your photo of the receipt' })
+  await expect.poll(() => photo.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(48)
+  const image = await box(photo)
+  // The box of the image is the visible image. The sample photo is 48 x 64 px.
+  expect(image.width / image.height).toBeCloseTo(0.75, 1)
+  const paper = await box(page.getByTestId('paper'))
+  const area = await box(page.getByTestId('bottom-area'))
+  expect(overlaps(area, image)).toBe(false)
+  // Two equal columns with a 24 px gap. The bottom area has the width of the editor column.
+  expect(Math.abs(image.x - edges.left)).toBeLessThanOrEqual(1)
+  expect(Math.abs(paper.width - (edges.right - edges.left - 24) / 2)).toBeLessThanOrEqual(1)
+  expect(Math.abs(paper.x + paper.width - edges.right)).toBeLessThanOrEqual(1)
+  expect(Math.abs(area.x - paper.x)).toBeLessThanOrEqual(1)
+  expect(Math.abs(area.width - paper.width)).toBeLessThanOrEqual(1)
+  const currency = page.getByRole('combobox', { name: 'Currency' })
+  await expect(currency.locator('xpath=..')).toHaveClass(/(^|\s)w-64(\s|$)/)
+  await expect(currency.locator('xpath=..')).toHaveClass(/(^|\s)max-w-full(\s|$)/)
+  expect(Math.abs((await box(currency)).width - 256)).toBeLessThanOrEqual(1)
+  expect((await box(currency)).height).toBeGreaterThanOrEqual(44)
+})
+
+test('at 1280 px a manual bill has one centered column of 40rem', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await app.open()
+  await page.getByRole('button', { name: 'Enter the items by hand' }).click()
+  await addPeople(page, ['Ana'])
+  await page.getByRole('button', { name: 'Check the items' }).click()
+  await expect(page).toHaveURL(/step=review/)
+  const edges = await expectDesktopFrame(page)
+  await expect(page.getByRole('img', { name: 'Your photo of the receipt' })).toHaveCount(0)
+  const paper = await box(page.getByTestId('paper'))
+  const area = await box(page.getByTestId('bottom-area'))
+  // 40rem is 640 px. No empty side column moves the column from the center.
+  for (const part of [paper, area]) {
+    expect(part.width).toBeLessThanOrEqual(640.5)
+    expect(part.width).toBeGreaterThan(600)
+    expect(Math.abs(part.x + part.width / 2 - edges.center)).toBeLessThanOrEqual(1)
+  }
+  expect(area.y).toBeGreaterThanOrEqual(paper.y + paper.height)
+})
+
+test('below 1,024 px a manual bill keeps the centered 40rem limit', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await app.open()
+  await page.getByRole('button', { name: 'Enter the items by hand' }).click()
+  await addPeople(page, ['Ana'])
+  await page.getByRole('button', { name: 'Check the items' }).click()
+  await expect(page).toHaveURL(/step=review/)
+  const paper = await box(page.getByTestId('paper'))
+  // The paper goes 6 px over each side of the 640 px column below 1,024 px.
+  expect(paper.width).toBeLessThanOrEqual(652.5)
+  expect(Math.abs(paper.x + paper.width / 2 - 500)).toBeLessThanOrEqual(1)
+})
+
+test('a long Review at 1280 × 800 keeps the button and the photo in the window', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  app.replyWith({
+    receipt: {
+      items: Array.from({ length: 24 }, (_, i) => ({ name: 'Dish ' + i, quantity: 1, price: 38 })),
+      tax: 0,
+      total: 912
+    }
+  })
+  await openReview(app, page, ['Ana'])
+  const button = page.getByRole('button', { name: 'The items are correct' })
+  const photo = page.getByRole('img', { name: 'Your photo of the receipt' })
+  expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(true)
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  await expect(button).toBeInViewport({ ratio: 1 })
+  await expect(page.getByTestId('bottom-area')).toHaveCSS('position', 'sticky')
+  await page.evaluate(() => scrollTo(0, 400))
+  await expect(button).toBeInViewport({ ratio: 1 })
+  // The side photo is sticky at the top.
+  await expect(photo).toBeInViewport({ ratio: 1 })
+  expect(overlaps(await box(page.getByTestId('bottom-area')), await box(photo))).toBe(false)
 })
