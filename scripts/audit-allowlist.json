@@ -1,0 +1,122 @@
+[
+  {
+    "id": "GHSA-g3hv-75wg-m249",
+    "reason": "Slow matching for a hostile pattern. minimatch 10 comes only through nitropack > archiver > readdir-glob, a build tool for Azure zip output. No user input gets to it.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-c859-jr93-m5j4",
+    "reason": "minimatch.escape() is not exact, and readdir-glob does not call it. minimatch 10 comes only through nitropack > archiver > readdir-glob, a build tool for Azure zip output. No user input gets to it.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-25mm-r35j-6hgm",
+    "reason": "A hang on sync extraction of a bad archive. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-mhqm-9wj8-w7r4",
+    "reason": "A link from a bad archive can point outside the folder. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-jmj2-9c5q-vw73",
+    "reason": "A link from a bad archive can point outside the folder. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-hqgx-p3r3-2cfg",
+    "reason": "A link from a bad archive can point outside the folder. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-gvrf-jx37-rjv5",
+    "reason": "A link from a bad archive can point outside the folder. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-6wwr-g865-f46r",
+    "reason": "A link from a bad archive can point outside the folder. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-4pf9-5fpx-xmr6",
+    "reason": "A link from a bad archive can point outside the folder. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-3wwj-8j6r-q339",
+    "reason": "A link from a bad archive can point outside the folder. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-98v3-7xjr-fg83",
+    "reason": "A hang on extraction of a bad archive. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-wpwg-r92p-fjjh",
+    "reason": "Wrong names or a crash on a bad archive. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-rgjp-p5j7-w36x",
+    "reason": "Wrong header fields from a bad archive. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-qv2w-fc3h-pm27",
+    "reason": "A different reading of a bad archive. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-p96f-8xj2-g85p",
+    "reason": "A hidden entry in a bad archive. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-mpg7-vg3p-wc3m",
+    "reason": "Forged header fields from a bad archive. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-ffhw-4r4q-5cwv",
+    "reason": "A forged link path from a bad archive. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-7c32-79xj-j3jp",
+    "reason": "A bad archive can use too much memory or CPU. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-72fp-85cc-g945",
+    "reason": "A crash on a bad archive, only on a Node version that engines does not permit. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-xm6h-2993-3ch9",
+    "reason": "A bad archive can use too much memory or CPU. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-9hmx-4f52-v64x",
+    "reason": "A bad archive can use too much memory or CPU. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-5qxq-cgm8-6j7r",
+    "reason": "A bad archive can use too much memory or CPU. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-343g-5v7x-x325",
+    "reason": "A bad archive can use too much memory or CPU. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  },
+  {
+    "id": "GHSA-9239-v992-p74f",
+    "reason": "A bad archive can use too much memory or CPU. tar comes only through nitropack > @vercel/nft > @mapbox/node-pre-gyp, a build tool. The app extracts no archive, and the server output has no tar.",
+    "until": "2027-03-25"
+  }
+]
