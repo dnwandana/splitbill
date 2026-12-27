@@ -218,6 +218,7 @@ UMAMI_WEBSITE_ID=your_id                    # Build-time default of runtimeConfi
 
 - Text has a contrast of 4.5:1 or more. Control edges and the focus ring have 3:1 or more.
 - Each control is 44 px high or more. The text of an input is 16 px or more.
+- Buttons, links, lists, and labels with `for` show the pointer cursor. The rule is in `@layer base` of `src/assets/theme.css`, so do not add `cursor-pointer` to a component. The switch while it is disabled, and a button with `aria-disabled`, show `cursor-not-allowed`. Text fields keep the text cursor.
 - Keep visible focus rings and outlines for forced colors, and honor reduced motion.
 - Limits: 20 people, 40 characters for a name, a weight of 1 to 99, and a photo of 25 MB.
 
