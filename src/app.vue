@@ -34,4 +34,5 @@ onMounted(() => {
 
 <template>
   <NuxtPage />
+  <ConsentBar />
 </template>

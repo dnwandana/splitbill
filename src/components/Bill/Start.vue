@@ -155,15 +155,15 @@ function continueBill() {
     >
       <p class="text-[13px] leading-normal text-foreground">
         <template v-if="umamiWebsiteId">
-          This visit is counted, without cookies. Your names, items, and amounts
-          are not.
+          SplitBill counts a visit only after a "Yes", and never your names,
+          items, or amounts.
         </template>
         <!-- The vertical padding makes the link 44 px high and does not move the lines. -->
         <NuxtLink
           to="/privacy"
           class="py-3.5 text-foreground underline underline-offset-[3px]"
         >
-          {{ umamiWebsiteId ? 'Privacy and off switch' : 'Privacy' }}
+          {{ umamiWebsiteId ? 'Privacy and switch' : 'Privacy' }}
         </NuxtLink>
       </p>
       <ThemeSelect />

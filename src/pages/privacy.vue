@@ -77,7 +77,12 @@ function back() {
       <hr class="my-3.5 border-t-[1.5px] border-dashed">
       <h2 class="font-bold">Statistics</h2>
       <div v-if="isConfigured" class="mt-1 text-[13px]">
-        <p>SplitBill counts visits with Umami, without cookies. Umami gets:</p>
+        <p>
+          SplitBill counts a visit with Umami only after you say "Yes", without cookies. "Yes" also sends the data of
+          this visit from before your answer. It has the events, the campaign tags, the load times, the layout changes,
+          the response time to a tap, and the time on the page. Until then, this data stays in this tab. SplitBill does
+          not read Do Not Track or Global Privacy Control, because it asks you. "No" stops all later data. Umami gets:
+        </p>
         <ul class="my-1.5 list-disc pl-5">
           <li>the page, its title, and the page that you came from</li>
           <li>the campaign tags of the link, when it has them</li>
@@ -103,9 +108,9 @@ function back() {
       <hr class="my-3.5 border-t-[1.5px] border-dashed">
       <h2 class="font-bold">Your IP address</h2>
       <p v-if="isConfigured" class="mt-1 text-[13px]">
-        Umami uses your IP address for a moment, to make the session id and to find the approximate location. The address
-        is not in the statistics. Umami and the host of this site can keep it in their own logs. The SplitBill server
-        holds it in memory, to limit the number of photos.
+        After "Yes", Umami uses your IP address for a moment, to make the session id and to find the approximate location.
+        The address is not in the statistics. Umami and the host of this site can keep it in their own logs. The
+        SplitBill server holds it in memory, to limit the number of photos.
       </p>
       <p v-else class="mt-1 text-[13px]">
         The host of this site can keep it in its own logs. The SplitBill server holds it in memory, to limit the number
@@ -123,7 +128,8 @@ function back() {
       <!-- The vertical padding makes each link 44 px high and does not move the lines. -->
       <template v-if="isConfigured">
         <p class="mt-1 text-[13px]">
-          SplitBill stores two values in your browser: "Off", when you turn the switch off, and your color theme, when you select Light or Dark. "On" and "System" remove them.
+          SplitBill stores two values in your browser: your answer about the statistics, and your color theme, when you
+          select Light or Dark. "System" removes the theme.
           If a file of the page does not load, the browser keeps a time for this tab, to reload the page only one time.
         </p>
         <p class="mt-1.5 text-[13px]">
