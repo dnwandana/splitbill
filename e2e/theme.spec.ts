@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 
 // The fixture sends this origin to the local server.
@@ -46,6 +47,8 @@ test.describe('the select on Privacy', () => {
   const LIGHT = 'rgb(233, 228, 218)'
   const DARK = 'rgb(23, 21, 18)'
   const VISIT_ONLY = 'For this visit only. Your browser blocks the storage.'
+  // The storage also holds the answer of the consent.
+  const stored = (page: Page) => page.evaluate((key) => localStorage.getItem(key), KEY)
 
   test('before a choice, the select shows System and the app writes no key', async ({
     app,
@@ -62,7 +65,7 @@ test.describe('the select on Privacy', () => {
     ])
     await expect(select).toHaveAccessibleDescription('')
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.*/)
-    expect(await page.evaluate(() => localStorage.length)).toBe(0)
+    expect(await stored(page)).toBeNull()
   })
 
   test('the server sends the select disabled', async ({ request }) => {
@@ -91,9 +94,7 @@ test.describe('the select on Privacy', () => {
       await select.selectOption(choice)
       await expect(body).toHaveCSS('background-color', after)
       await expect(page.locator('html')).toHaveAttribute('data-theme', choice)
-      expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({
-        [KEY]: choice
-      })
+      expect(await stored(page)).toBe(choice)
       await expect(select).toHaveAccessibleDescription('')
 
       await page.reload()
@@ -114,7 +115,7 @@ test.describe('the select on Privacy', () => {
     await expect(body).toHaveCSS('background-color', DARK)
     await select.selectOption('system')
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.*/)
-    expect(await page.evaluate(() => localStorage.length)).toBe(0)
+    expect(await stored(page)).toBeNull()
     await expect(body).toHaveCSS('background-color', LIGHT)
     await page.emulateMedia({ colorScheme: 'dark' })
     await expect(body).toHaveCSS('background-color', DARK)
@@ -281,7 +282,7 @@ test.describe('another tab', () => {
 
   test('the select on Privacy shows the new choice', async ({ page }) => {
     await page.goBack()
-    await page.getByRole('link', { name: /Privacy/ }).click()
+    await page.getByRole('link', { name: /^Privacy and/ }).click()
     const select = page.getByRole('combobox', { name: 'Color theme' })
     await expect(select).toHaveValue('system')
     await page.evaluate(() => {

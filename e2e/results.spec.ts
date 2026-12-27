@@ -99,7 +99,7 @@ async function checkDesktopFrame(page: Page) {
   const first = (await page.getByTestId('paper').first().boundingBox())!
   expect(Math.abs(aside.y - first.y)).toBeLessThanOrEqual(24)
   await expect
-    .poll(() => page.evaluate(() => document.documentElement.style.scrollPaddingBottom))
+    .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingBottom))
     .toBe('0px')
 }
 

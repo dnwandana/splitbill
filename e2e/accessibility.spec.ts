@@ -65,7 +65,7 @@ test('actions clear text input and short windows', async ({ app, page }) => {
     .poll(() =>
       area.evaluate((el) =>
         Math.abs(
-          parseFloat(document.documentElement.style.scrollPaddingBottom) - el.getBoundingClientRect().height
+          parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) - el.getBoundingClientRect().height
         )
       )
     )
@@ -82,7 +82,7 @@ test('actions clear text input and short windows', async ({ app, page }) => {
   }
   await page.setViewportSize({ width: 740, height: 480 })
   await expect(area).toHaveCSS('position', 'static')
-  await expect.poll(() => page.evaluate(() => document.documentElement.style.scrollPaddingBottom)).toBe('0px')
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingBottom)).toBe('0px')
   await page.setViewportSize({ width: 740, height: 360 })
   await expect(area).toHaveCSS('position', 'static')
   await noSidewaysScroll(page)
@@ -113,9 +113,11 @@ test('a short page has the main button directly below the content at 1280 × 800
   await expect(page.getByTestId('bottom-area')).toHaveCSS('position', 'sticky')
   const paper = (await page.getByTestId('paper').boundingBox())!
   const box = (await button(page, 'Check the items').boundingBox())!
-  const gap = box.y - (paper.y + paper.height)
-  expect(gap).toBeGreaterThanOrEqual(0)
-  expect(gap).toBeLessThanOrEqual(40)
+  const link = (await page.getByRole('main').getByRole('link', { name: 'Privacy', exact: true }).boundingBox())!
+  for (const gap of [link.y - (paper.y + paper.height), box.y - (link.y + link.height)]) {
+    expect(gap).toBeGreaterThanOrEqual(0)
+    expect(gap).toBeLessThanOrEqual(40)
+  }
   expect(box.y + box.height).toBeLessThan(DESKTOP.height - 80)
 })
 

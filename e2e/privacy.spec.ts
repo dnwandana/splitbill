@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { ANSWERED_YES } from './consent-state.ts'
 import { test, expect, samplePhoto, sampleReceipt } from './fixtures'
 import type { AppFixture } from './fixtures'
 
@@ -61,65 +62,6 @@ const trackerIsReady = (page: Page) => page.waitForFunction(() => 'umami' in win
 const pageViews = (app: AppFixture) =>
   app.umami.filter((send) => send.type === 'event' && !send.payload.name)
 
-test('Umami gets only permitted events, one page view, and no content of the bill', async ({ page, app }) => {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-  // With no share sheet, "Copy the text" is the way to share.
-  await page.addInitScript(() =>
-    Object.defineProperty(Navigator.prototype, 'share', { configurable: true, value: undefined })
-  )
-  await app.open()
-  await splitBill(page)
-  await page.getByRole('button', { name: 'Copy the text', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Split another bill' }).click()
-  await expect(page).toHaveURL('https://splitbill.wandana.dev/')
-  await hidePage(page)
-
-  // The positive control of the test of the switch and the signals.
-  expect(app.umami.filter((send) => send.type === 'performance').length).toBeGreaterThan(0)
-
-  expect(pageViews(app)).toHaveLength(1)
-  expect(pageViews(app)[0]!.payload.url).toBe('https://splitbill.wandana.dev/')
-
-  const events = app.umami.filter((send) => send.type === 'event' && send.payload.name)
-  expect(events.map((send) => send.payload.name)).toEqual([
-    'photo-selected',
-    'parse-success',
-    'people-done',
-    'review-done',
-    'assign-done',
-    'split-shared',
-    'split-restarted'
-  ])
-  for (const { payload } of events) {
-    const name = payload.name as string
-    expect(Object.keys(PERMITTED), name).toContain(name)
-    const data = (payload.data ?? {}) as Record<string, string>
-    expect(Object.keys(data).sort(), name).toEqual(Object.keys(PERMITTED[name]!).sort())
-    for (const [key, value] of Object.entries(data))
-      expect(PERMITTED[name]![key], `${name}.${key}`).toContain(value)
-  }
-
-  // A load time such as 118.8 contains the amount 18.8, so the measured numbers do not count.
-  const all = app.umami
-    .map(({ type, payload }) =>
-      JSON.stringify(payload, (_, value) =>
-        type === 'performance' && typeof value === 'number' ? undefined : value
-      )
-    )
-    .join('\n')
-  const content = [
-    ...PEOPLE,
-    ...sampleReceipt.items.map((item) => item.name),
-    samplePhoto.name,
-    '206.8',
-    '103.4',
-    '18.8',
-    'step='
-  ]
-  for (const text of content) expect(all).not.toContain(text)
-})
-
 /** Turns the switch off on the privacy page, and then splits a bill. Returns the count of sends before. */
 async function turnOffAndSplit(page: Page, app: AppFixture): Promise<number> {
   await app.open('/privacy')
@@ -135,44 +77,128 @@ async function turnOffAndSplit(page: Page, app: AppFixture): Promise<number> {
   return before
 }
 
-test('the switch stops all sends, also after a reload', async ({ page, app }) => {
-  const before = await turnOffAndSplit(page, app)
-  // The bill makes the browser ask before the reload.
-  page.on('dialog', (dialog) => void dialog.accept())
-  await page.reload()
-  await expect(page.getByRole('button', { name: 'Enter the items by hand' })).toBeVisible()
-  await expect(page.locator('script[src="/scripts/umami.js"]')).toHaveCount(0)
-  await hidePage(page)
-  expect(app.umami.length).toBe(before)
-  expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({ 'umami.disabled': '1' })
-})
+test.describe('the sends after a stored "Yes"', () => {
+  test.use({ storageState: ANSWERED_YES })
 
-for (const [label, signal, value] of [
-  ['Do Not Track', 'doNotTrack', '1'],
-  ['Global Privacy Control', 'globalPrivacyControl', true]
-] as const) {
-  test(`${label} stops all sends`, async ({ page, app }) => {
-    await page.addInitScript(
-      ([signal, value]) => Object.defineProperty(Navigator.prototype, signal, { get: () => value }),
-      [signal, value] as const
+  test('Umami gets only permitted events, one page view, and no content of the bill', async ({ page, app }) => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    // With no share sheet, "Copy the text" is the way to share.
+    await page.addInitScript(() =>
+      Object.defineProperty(Navigator.prototype, 'share', { configurable: true, value: undefined })
     )
     await app.open()
-    // With no tracker, "no send" is also true.
-    await trackerIsReady(page)
+    await splitBill(page)
+    await page.getByRole('button', { name: 'Copy the text', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Split another bill' }).click()
+    await expect(page).toHaveURL('https://splitbill.wandana.dev/')
+    await hidePage(page)
+
+    // The positive control of the tests that expect no send.
+    expect(app.umami.filter((send) => send.type === 'performance').length).toBeGreaterThan(0)
+
+    expect(pageViews(app)).toHaveLength(1)
+    expect(pageViews(app)[0]!.payload.url).toBe('https://splitbill.wandana.dev/')
+
+    const events = app.umami.filter((send) => send.type === 'event' && send.payload.name)
+    expect(events.map((send) => send.payload.name)).toEqual([
+      'photo-selected',
+      'parse-success',
+      'people-done',
+      'review-done',
+      'assign-done',
+      'split-shared',
+      'split-restarted'
+    ])
+    for (const { payload } of events) {
+      const name = payload.name as string
+      expect(Object.keys(PERMITTED), name).toContain(name)
+      const data = (payload.data ?? {}) as Record<string, string>
+      expect(Object.keys(data).sort(), name).toEqual(Object.keys(PERMITTED[name]!).sort())
+      for (const [key, value] of Object.entries(data))
+        expect(PERMITTED[name]![key], `${name}.${key}`).toContain(value)
+    }
+
+    // A load time such as 118.8 contains the amount 18.8, so the measured numbers do not count.
+    const all = app.umami
+      .map(({ type, payload }) =>
+        JSON.stringify(payload, (_, value) =>
+          type === 'performance' && typeof value === 'number' ? undefined : value
+        )
+      )
+      .join('\n')
+    const content = [
+      ...PEOPLE,
+      ...sampleReceipt.items.map((item) => item.name),
+      samplePhoto.name,
+      '206.8',
+      '103.4',
+      '18.8',
+      'step='
+    ]
+    for (const text of content) expect(all).not.toContain(text)
+  })
+
+  test('the switch stops all sends, also after a reload', async ({ page, app }) => {
+    const before = await turnOffAndSplit(page, app)
+    // The bill makes the browser ask before the reload.
+    page.on('dialog', (dialog) => void dialog.accept())
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Enter the items by hand' })).toBeVisible()
+    await expect(page.locator('script[src="/scripts/umami.js"]')).toHaveCount(0)
+    await hidePage(page)
+    expect(app.umami.length).toBe(before)
+    expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({ 'umami.disabled': '1' })
+  })
+
+  for (const [label, signal, value] of [
+    ['Do Not Track', 'doNotTrack', '1'],
+    ['Global Privacy Control', 'globalPrivacyControl', true]
+  ] as const) {
+    test(`${label} does not stop the sends after a stored "Yes"`, async ({ page, app }) => {
+      await page.addInitScript(
+        ([signal, value]) => Object.defineProperty(Navigator.prototype, signal, { get: () => value }),
+        [signal, value] as const
+      )
+      await app.open()
+      const seen = await page.evaluate(
+        (key) => (navigator as unknown as Record<string, unknown>)[key],
+        signal
+      )
+      expect(seen).toBe(value)
+      await trackerIsReady(page)
+      await splitBill(page)
+      await hidePage(page)
+      expect(pageViews(app)).toHaveLength(1)
+      expect(app.umami.map((send) => send.payload.name)).toContain('assign-done')
+      expect(app.umami.filter((send) => send.type === 'performance').length).toBeGreaterThan(0)
+    })
+  }
+
+  test('blocked storage sends nothing', async ({ page, app }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(window, 'localStorage', {
+        get() { throw new DOMException('blocked', 'SecurityError') }
+      })
+    )
+    await app.open()
     await splitBill(page)
     await hidePage(page)
+    await expect(page.locator('script[src="/scripts/umami.js"]')).toHaveCount(0)
     expect(app.umami).toEqual([])
   })
-}
 
-test('Off with blocked storage stops all sends of this visit', async ({ page, app }) => {
-  await page.addInitScript(() =>
-    Object.defineProperty(window, 'localStorage', {
-      get() { throw new DOMException('blocked', 'SecurityError') }
+  test('a "No" that the browser cannot store stops all sends of this visit', async ({ page, app }) => {
+    await page.addInitScript(() => {
+      const fail = () => {
+        throw new DOMException('blocked', 'SecurityError')
+      }
+      Storage.prototype.setItem = fail
+      Storage.prototype.removeItem = fail
     })
-  )
-  const before = await turnOffAndSplit(page, app)
-  expect(app.umami.length).toBe(before)
+    const before = await turnOffAndSplit(page, app)
+    expect(app.umami.length).toBe(before)
+  })
 })
 
 test('pages and files have the 4 headers, and a parse error has the 4 names', async ({ request }) => {
@@ -188,35 +214,41 @@ test('pages and files have the 4 headers, and a parse error has the 4 names', as
   for (const name of Object.keys(HEADERS)) expect(error.headers()).toHaveProperty(name)
 })
 
-test('the full flow has no CSP violation and no request to a different host', async ({ page, app }) => {
-  await app.open()
-  await splitBill(page)
-  // The bill makes the browser ask before the page goes.
-  page.on('dialog', (dialog) => void dialog.accept())
-  await page.goto('https://splitbill.wandana.dev/privacy')
-  await hidePage(page)
-  expect(app.cspViolations).toEqual([])
-  expect(app.blockedHosts).toEqual([])
-})
+test.describe('the tracker after a stored "Yes"', () => {
+  test.use({ storageState: ANSWERED_YES })
 
-for (const [label, pattern] of [
-  ['umami.js', '**/scripts/umami.js'],
-  ['the gateway', 'https://gateway.umami.is/**']
-] as const) {
-  test(`an ad blocker that stops ${label} does not stop the bill`, async ({ page, app }) => {
-    const errors: string[] = []
-    page.on('pageerror', (error) => errors.push(error.message))
-    let blocked = 0
-    await page.route(pattern, (route) => {
-      blocked++
-      return route.abort('blockedbyclient')
-    })
+  test('the full flow has no CSP violation and no request to a different host', async ({ page, app }) => {
     await app.open()
     await splitBill(page)
+    // The bill makes the browser ask before the page goes.
+    page.on('dialog', (dialog) => void dialog.accept())
+    await page.goto('https://splitbill.wandana.dev/privacy')
     await hidePage(page)
-    expect(blocked).toBeGreaterThan(0)
-    expect(errors).toEqual([])
-    await expect(page.getByRole('alert')).toHaveCount(0)
-    await expect(page.getByTestId('paper').first()).toContainText('$103.40')
+    // With no tracker, "no violation" is also true.
+    await expect.poll(() => app.umami.length).toBeGreaterThan(0)
+    expect(app.cspViolations).toEqual([])
+    expect(app.blockedHosts).toEqual([])
   })
-}
+
+  for (const [label, pattern] of [
+    ['umami.js', '**/scripts/umami.js'],
+    ['the gateway', 'https://gateway.umami.is/**']
+  ] as const) {
+    test(`an ad blocker that stops ${label} does not stop the bill`, async ({ page, app }) => {
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      let blocked = 0
+      await page.route(pattern, (route) => {
+        blocked++
+        return route.abort('blockedbyclient')
+      })
+      await app.open()
+      await splitBill(page)
+      await hidePage(page)
+      expect(blocked).toBeGreaterThan(0)
+      expect(errors).toEqual([])
+      await expect(page.getByRole('alert')).toHaveCount(0)
+      await expect(page.getByTestId('paper').first()).toContainText('$103.40')
+    })
+  }
+})

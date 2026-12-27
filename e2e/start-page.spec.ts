@@ -13,10 +13,10 @@ test('the start page shows the example, the notice, and the actions', async ({
   ).toBeVisible()
   await expect(main).toContainText('Ben pays')
   await expect(main).toContainText(
-    'This visit is counted, without cookies. Your names, items, and amounts are not.'
+    'SplitBill counts a visit only after a "Yes", and never your names, items, or amounts.'
   )
   await expect(
-    main.getByRole('link', { name: 'Privacy and off switch' })
+    main.getByRole('link', { name: 'Privacy and switch', exact: true })
   ).toHaveAttribute('href', '/privacy')
   await expect(page.getByRole('heading', { level: 1 })).not.toBeFocused()
   await expect(
@@ -50,7 +50,9 @@ test('USD sample follows the action', async ({ app, page }) => {
 
 test('the notice is in the HTML of the server', async ({ request }) => {
   const html = await (await request.get('http://127.0.0.1:3918/')).text()
-  expect(html).toContain('This visit is counted, without cookies.')
+  expect(html).toContain(
+    'SplitBill counts a visit only after a &quot;Yes&quot;, and never your names, items, or amounts.'
+  )
 })
 
 test('the currency control uses the language of the browser', async ({
@@ -94,7 +96,7 @@ test('in a low window, the bottom area does not cover the page', async ({
 })
 
 const NOTICE =
-  'This visit is counted, without cookies. Your names, items, and amounts are not.'
+  'SplitBill counts a visit only after a "Yes", and never your names, items, or amounts.'
 
 test('the end line holds the notice and the theme select, outside the receipt', async ({
   app,
@@ -104,12 +106,12 @@ test('the end line holds the notice and the theme select, outside the receipt', 
   const main = page.getByRole('main')
   const paper = page.getByTestId('paper')
   const notice = main.getByText(NOTICE)
-  const link = main.getByRole('link', { name: 'Privacy and off switch' })
+  const link = main.getByRole('link', { name: 'Privacy and switch', exact: true })
   const theme = main.getByRole('combobox', { name: 'Color theme' })
 
   await expect(paper).toHaveCount(1)
-  await expect(paper.locator('..')).not.toContainText('This visit is counted')
-  await expect(notice).toContainText('Privacy and off switch')
+  await expect(paper.locator('..')).not.toContainText('SplitBill counts a visit')
+  await expect(notice).toContainText('Privacy and switch')
   await expect(theme).toBeEnabled()
   await expect(theme).toHaveValue('system')
 

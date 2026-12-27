@@ -1,11 +1,13 @@
 import { defineConfig } from '@playwright/test'
+import { ANSWERED_NO } from './e2e/consent-state.ts'
 
 const FALSE_UMAMI_ID = '00000000-0000-4000-8000-000000000000'
 
 export default defineConfig({
   testDir: './e2e',
   reporter: 'list',
-  use: { reducedMotion: 'reduce', trace: 'retain-on-failure' },
+  // Most tests are not about the consent, so they start with a stored "No".
+  use: { reducedMotion: 'reduce', trace: 'retain-on-failure', storageState: ANSWERED_NO },
   projects: [
     {
       name: 'phone',

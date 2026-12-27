@@ -1,3 +1,4 @@
+import { NO_ANSWER } from './consent-state'
 import { test, expect } from './fixtures'
 import { openAssign, openResults } from './walk'
 
@@ -23,8 +24,22 @@ test('Results keeps the scroll padding for the bottom area', async ({ app, page 
   await expect(area).toHaveCSS('position', 'sticky')
   const height = await area.evaluate((el) => el.getBoundingClientRect().height)
   const padding = await page.evaluate(() =>
-    Number.parseFloat(document.documentElement.style.scrollPaddingBottom)
+    Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom)
   )
   expect(height).toBeGreaterThan(0)
   expect(Math.abs(padding - height)).toBeLessThanOrEqual(1)
+})
+
+test.describe('before an answer', () => {
+  test.use({ storageState: NO_ANSWER })
+
+  test('the consent bar needs a higher window with a large font', async ({ app, page }) => {
+    // 40rem is 800 px here, and 30rem is 600 px.
+    const bar = page.locator('section', { hasText: 'Can SplitBill count your visit and clicks?' })
+    await app.open()
+    await expect(bar).toHaveCSS('position', 'sticky')
+    await openResults(app, page)
+    await expect(bar).toHaveCSS('position', 'static')
+    await expect(page.getByTestId('bottom-area')).toHaveCSS('position', 'sticky')
+  })
 })
