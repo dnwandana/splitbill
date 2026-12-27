@@ -1,56 +1,50 @@
 <script lang="ts" setup>
-import { computed, onMounted, ref, useId } from 'vue'
+import { computed, onMounted, useId } from 'vue'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { useVisitStats } from '../composables/useVisitStats'
-import type { CountingState } from '../utils/analytics'
 
-const { analytics } = useVisitStats()
+const { state, isVisitOnly, answer, sync } = useVisitStats()
 
 const id = useId()
 const textId = `${id}-state`
 
-// Only the browser knows the setting, so the server and the first client render have no state.
-const state = ref<CountingState | null>(null)
-// The storage does not hold this result, so it must stay when the user opens the page again.
-const isVisitOnly = useState('count-visit-only', () => false)
-
-onMounted(() => {
-  state.value = analytics?.state() ?? null
-})
+onMounted(() => sync('mount'))
 
 const text = computed(() => {
   switch (state.value) {
-    case 'on':
+    case 'yes':
       return 'On. Without cookies.'
-    case 'off':
+    case 'ask':
+    case 'no':
       return isVisitOnly.value
         ? 'Off for this visit only. Your browser blocks the storage of this setting.'
         : 'Off. This browser sends no statistics.'
-    case 'browser':
-      return 'Off, from your browser setting'
+    case 'blocked':
+      return 'Off. Your browser blocks the storage of your answer.'
     default:
       return ''
   }
 })
 
 function change(on: boolean) {
-  if (!analytics) return
-  isVisitOnly.value = analytics.setCounting(on) === 'visit-only' && !on
-  state.value = analytics.state()
+  answer(on ? 'yes' : 'no')
 }
 </script>
 
 <template>
   <div class="flex min-h-11 items-center justify-between gap-2.5">
     <div>
-      <Label :for="id" class="min-h-6 text-[15px] font-bold">Count my visits</Label>
+      <Label :for="state === 'blocked' ? undefined : id" class="min-h-6 text-[15px] font-bold">
+        Count my visits
+      </Label>
       <p :id="textId" class="text-[13px] text-muted-foreground">{{ text }}</p>
     </div>
     <Switch
+      v-if="state !== 'blocked'"
       :id="id"
-      :model-value="state === 'on'"
-      :disabled="state === null || state === 'browser'"
+      :model-value="state === 'yes'"
+      :disabled="state === null"
       :aria-describedby="textId"
       @update:model-value="change"
     />

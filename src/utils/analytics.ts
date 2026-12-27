@@ -1,14 +1,18 @@
 import type { AnalyticsEvent } from './analytics-events.ts'
-import { filterPayload } from './umami-filter.ts'
+import { allowedQuery, filterPayload } from './umami-filter.ts'
 import type { UmamiPayload } from './umami-filter.ts'
 
-export type CountingState = 'on' | 'off' | 'browser'
+export type ConsentState = 'ask' | 'yes' | 'no' | 'blocked'
+export type ConsentAnswer = 'yes' | 'no'
+export type SyncSource = 'mount' | 'storage' | 'pageshow'
+
+export const CONSENT_KEY = 'splitbill.consent'
+// The Umami tracker reads this key too, and it stops for each value that is not empty.
+export const DISABLED_KEY = 'umami.disabled'
 
 export interface AnalyticsEnv {
   onEnable?: () => void
   storage: () => Storage | null
-  doNotTrack: () => boolean
-  globalPrivacyControl: () => boolean
   send: () => ((name: string, data?: Record<string, string>) => void) | null
   search: () => string
 }
@@ -17,36 +21,33 @@ export interface Analytics {
   track(event: AnalyticsEvent): void
   ready(): void
   beforeSend(type: string, payload: UmamiPayload): UmamiPayload | null
-  state(): CountingState
-  setCounting(on: boolean): 'saved' | 'visit-only'
+  state(): ConsentState
+  answer(answer: ConsentAnswer): 'saved' | 'visit-only'
+  sync(source: SyncSource): ConsentState
 }
 
-// The Umami tracker reads this key too, and it stops for each value that is not empty.
-const KEY = 'umami.disabled'
 const QUEUE_LIMIT = 20
 
 export function createAnalytics(env: AnalyticsEnv): Analytics {
-  // Keeps "Off" for this visit when the browser blocks the storage.
-  let offInMemory = false
+  // Holds "No" when the browser could not store the answer.
+  let noInMemory = false
   let isReady = false
   let queue: AnalyticsEvent[] = []
+  // The app can change the URL before the answer. These tags are for the first page view only.
+  let savedTags: string | null = allowedQuery(env.search())
 
-  function storedValue(): string | null {
+  // Reads the keys on each call, so "No" in one tab also stops the other tabs.
+  function state(): ConsentState {
     try {
-      return env.storage()?.getItem(KEY) ?? null
+      const storage = env.storage()
+      if (!storage) return 'blocked'
+      const disabled = storage.getItem(DISABLED_KEY)
+      const consent = storage.getItem(CONSENT_KEY)
+      if (noInMemory || disabled) return 'no'
+      return consent === 'yes' ? 'yes' : 'ask'
     } catch {
-      return null
+      return 'blocked'
     }
-  }
-
-  function state(): CountingState {
-    if (env.doNotTrack() || env.globalPrivacyControl()) return 'browser'
-    return offInMemory || storedValue() ? 'off' : 'on'
-  }
-
-  // Reads the key on each call, so "Off" in one tab also stops the other tabs.
-  function isCountingAllowed(): boolean {
-    return state() === 'on'
   }
 
   function send(event: AnalyticsEvent) {
@@ -57,51 +58,105 @@ export function createAnalytics(env: AnalyticsEnv): Analytics {
     }
   }
 
+  // Empties the queue first, so no event goes out two times.
+  function sendQueue() {
+    const waiting = queue
+    queue = []
+    waiting.forEach(send)
+  }
+
+  function apply(next: ConsentState) {
+    if (next === 'no' || next === 'blocked') {
+      queue = []
+      savedTags = ''
+    } else if (next === 'yes') {
+      env.onEnable?.()
+      if (isReady) sendQueue()
+    }
+  }
+
+  function storeYes(): boolean {
+    try {
+      const storage = env.storage()
+      if (!storage) return false
+      storage.setItem(CONSENT_KEY, 'yes')
+      storage.removeItem(DISABLED_KEY)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  function storeNo(): boolean {
+    let isSaved = false
+    try {
+      const storage = env.storage()
+      if (storage) {
+        storage.setItem(DISABLED_KEY, '1')
+        isSaved = true
+      }
+    } catch {
+      // The caller holds "No" in memory.
+    }
+    // An old "Yes" must go away, also after a failed write.
+    try {
+      env.storage()?.removeItem(CONSENT_KEY)
+    } catch {
+      // "No" has priority over an old "Yes".
+    }
+    return isSaved
+  }
+
+  const firstState = state()
+  if (firstState === 'no' || firstState === 'blocked') savedTags = ''
+
   return {
     state,
 
     track(event) {
       try {
-        if (!isCountingAllowed()) queue = []
-        else if (isReady) send(event)
+        const current = state()
+        if (current === 'no' || current === 'blocked') queue = []
+        else if (current === 'yes' && isReady) send(event)
         else if (queue.length < QUEUE_LIMIT) queue.push(event)
       } catch {
-        // A read of the browser signals failed, so the event does not go out.
+        // The tracking must not stop the app.
       }
     },
 
     ready() {
       isReady = true
-      const waiting = queue
-      queue = []
-      try {
-        if (isCountingAllowed()) waiting.forEach(send)
-      } catch {
-        // A read of the browser signals failed, so the events do not go out.
-      }
+      const current = state()
+      if (current === 'yes') sendQueue()
+      else if (current !== 'ask') queue = []
     },
 
     beforeSend(type, payload) {
       try {
-        return isCountingAllowed() ? filterPayload(type, payload, env.search()) : null
+        if (state() !== 'yes') return null
+        const isPageView = type === 'event' && !payload.name
+        if (!isPageView || savedTags === null) return filterPayload(type, payload, env.search())
+        const tags = savedTags
+        savedTags = null
+        return filterPayload(type, payload, tags)
       } catch {
         return null
       }
     },
 
-    setCounting(on) {
-      offInMemory = !on
-      if (!on) queue = []
-      try {
-        const storage = env.storage()
-        if (!storage) return 'visit-only'
-        if (on) storage.removeItem(KEY)
-        else storage.setItem(KEY, '1')
-      } catch {
-        return 'visit-only'
-      }
-      if (on && isCountingAllowed()) env.onEnable?.()
-      return 'saved'
+    answer(answer) {
+      const isSaved = answer === 'yes' ? storeYes() : storeNo()
+      noInMemory = !isSaved
+      apply(state())
+      return isSaved ? 'saved' : 'visit-only'
+    },
+
+    sync(source) {
+      // A storage event is an answer from a different tab, and it replaces the held answer.
+      if (source === 'storage') noInMemory = false
+      const next = state()
+      apply(next)
+      return next
     }
   }
 }

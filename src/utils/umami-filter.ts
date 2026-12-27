@@ -10,7 +10,7 @@ const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_c
 const SAFE_VALUE = /^[\w.~-]{1,64}$/
 
 // Returns the query with only the safe campaign tags, or an empty string.
-function allowedQuery(search: string): string {
+export function allowedQuery(search: string): string {
   const params = new URLSearchParams(search)
   const pairs: string[] = []
 
