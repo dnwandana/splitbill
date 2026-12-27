@@ -76,7 +76,7 @@ async function less(person: number, weight: number) {
         <Button
           variant="outline"
           size="icon"
-          class="aria-disabled:opacity-50"
+          class="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           :data-more="row.person"
           :aria-disabled="row.weight >= MAX_WEIGHT"
           :aria-label="`One share more for ${row.name}`"
