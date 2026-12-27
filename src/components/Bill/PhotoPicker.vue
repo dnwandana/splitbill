@@ -117,7 +117,7 @@ defineExpose({
       <label
         :for="`${id}-${control.source}`"
         :data-source="control.source"
-        :class="cn(control.look, 'cursor-pointer')"
+        :class="cn(control.look)"
       >
         {{ control.text }}
       </label>

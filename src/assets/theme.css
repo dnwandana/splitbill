@@ -227,6 +227,13 @@ body:has(.bill-view) {
     font-family: 'Satoshi', ui-sans-serif, system-ui, sans-serif;
   }
 
+  /* Tailwind CSS 4 sets no pointer cursor on these controls. */
+  button:not(:disabled),
+  select:not(:disabled),
+  label[for] {
+    cursor: pointer;
+  }
+
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
