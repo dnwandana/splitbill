@@ -91,6 +91,11 @@
   color-scheme: dark;
 }
 
+/* Keeps the control with the focus above the consent bar. A step sets its own inline value. */
+html {
+  scroll-padding-bottom: var(--consent-h, 0px);
+}
+
 /* Paper is light, also with a forced dark theme. */
 @media print {
   :root[data-theme] {

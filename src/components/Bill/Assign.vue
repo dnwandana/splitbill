@@ -198,7 +198,7 @@ function confirm() {
 
       <div
         v-if="isDesktop"
-        class="sticky top-[18px] max-h-[calc(100dvh-7rem)] min-w-0 overflow-y-auto"
+        class="sticky top-[18px] max-h-[calc(100dvh-7rem-var(--consent-h,0px))] min-w-0 overflow-y-auto"
       >
         <ReceiptPaper>
           <PersonAmounts layout="column" />

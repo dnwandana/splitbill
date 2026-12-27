@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref, useSlots, useTemplateRef, watch 
 import { Button } from '@/components/ui/button'
 import { useBill } from '../composables/useBill'
 import { useStep } from '../composables/useStep'
+import { useTyping } from '../composables/useTyping'
 import { displayProgress } from '../utils/steps'
 
 const props = withDefaults(defineProps<{
@@ -28,7 +29,7 @@ const isFirstLoad = useNuxtApp().isHydrating
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const area = useTemplateRef<HTMLDivElement>('area')
 
-const isTyping = ref(false)
+const isTyping = useTyping()
 const isLow = ref(false)
 /** The phone keyboard or a low window leaves no room for a fixed area. */
 const isSticky = computed(() => !isTyping.value && !isLow.value)
@@ -51,7 +52,7 @@ const content = computed(() => [
 ])
 
 const place = computed(() => [
-  isSticky.value && 'sticky bottom-0',
+  isSticky.value && 'sticky bottom-[var(--consent-h,0px)]',
   isSticky.value && props.bottom === 'aside' && 'lg:top-[18px] lg:bottom-auto',
   props.bottom === 'aside' && 'lg:bg-transparent'
 ])
@@ -105,11 +106,14 @@ function onLowChange() {
   isLow.value = low?.matches ?? false
 }
 
-/** Keeps the control with the focus above the area. An area at the side covers no control. */
+/** Keeps the control with the focus above the area and the consent bar. An area at the side covers no control. */
 function pad() {
-  const isBelow = !(props.bottom === 'aside' && isDesktop.value)
-  const height = isSticky.value && isBelow ? (area.value?.getBoundingClientRect().height ?? 0) : 0
-  document.documentElement.style.scrollPaddingBottom = `${height}px`
+  const { style } = document.documentElement
+  const isAside = props.bottom === 'aside' && isDesktop.value
+  const height = area.value?.getBoundingClientRect().height ?? 0
+  if (!isSticky.value) style.scrollPaddingBottom = '0px'
+  else if (isAside) style.scrollPaddingBottom = 'var(--consent-h, 0px)'
+  else style.scrollPaddingBottom = `calc(${height}px + var(--consent-h, 0px))`
 }
 
 const listeners = [
@@ -157,6 +161,7 @@ onUnmounted(() => {
   low?.removeEventListener('change', onLowChange)
   observer?.disconnect()
   clearTimeout(timer)
+  isTyping.value = false
   document.documentElement.style.scrollPaddingBottom = ''
 })
 </script>
@@ -195,13 +200,21 @@ onUnmounted(() => {
       <div class="contents lg:min-w-0" :class="content">
         <div class="flex min-w-0 flex-1 flex-col pb-[22px] lg:flex-none">
           <slot />
+          <!-- The notice on Photo has this link already. -->
+          <NuxtLink
+            v-if="step !== 'photo'"
+            to="/privacy"
+            class="mt-2 inline-flex min-h-11 items-center self-start text-[13px] text-muted-foreground underline underline-offset-[3px]"
+          >
+            Privacy
+          </NuxtLink>
         </div>
 
         <div
           v-if="$slots.bottom"
           ref="area"
           data-testid="bottom-area"
-          class="-mx-[18px] flex flex-col gap-1.5 bg-background px-[18px] pt-2.5 pb-[calc(env(safe-area-inset-bottom)+18px)] lg:mx-0 lg:px-0"
+          class="-mx-[18px] flex flex-col gap-1.5 bg-background px-[18px] pt-2.5 pb-[calc(max(0px,env(safe-area-inset-bottom)-var(--consent-h,0px))+18px)] lg:mx-0 lg:px-0"
           :class="place"
         >
           <slot name="bottom" />
