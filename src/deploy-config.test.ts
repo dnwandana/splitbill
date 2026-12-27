@@ -282,10 +282,12 @@ test('umami: the plugin adds the local script after hydration, only with an id',
     ['data-exclude-search', "'true'"],
     ['data-exclude-hash', "'true'"],
     ['data-performance', "'true'"],
-    ['data-do-not-track', "'true'"],
     ['data-before-send', "'umamiBeforeSend'"]
   ])
     assert.ok(plugin.includes(`'${name}': ${value}`), `${name} is missing`)
+  // The app asks each visitor, so the browser signals have no effect.
+  for (const text of ['data-do-not-track', 'doNotTrack', 'globalPrivacyControl'])
+    assert.ok(!plugin.includes(text), `the plugin still has ${text}`)
 })
 
 test('umami: no file loads the tracker of the cloud', () => {
@@ -347,7 +349,7 @@ test('umami: the domain is a setting with the live site as the default', () => {
 test('app.vue does not use the wrapper of @nuxt/ui', () => {
   const app = readRepoFile('src/app.vue')
   assert.ok(!app.includes('UApp'))
-  assert.match(app, /<template>\s*<NuxtPage \/>\s*<\/template>/)
+  assert.match(app, /<template>\s*<NuxtPage \/>\s*<ConsentBar \/>\s*<\/template>/)
 })
 
 interface PackageFile {
@@ -538,6 +540,18 @@ test('the guides describe the saved color theme', () => {
   }
   assert.ok(!readRepoFile('AGENTS.md').includes('There is no theme button'))
   assert.ok(!readRepoFile('README.md').includes('The colors follow the system setting.'))
+})
+
+test('the guides describe the answer about the statistics', () => {
+  for (const file of ['README.md', 'AGENTS.md']) {
+    const guide = readRepoFile(file)
+    assert.ok(guide.includes('splitbill.consent'), file)
+    assert.ok(guide.includes('umami.disabled'), file)
+    assert.ok(!guide.includes('only for "Off"'), file)
+  }
+  assert.ok(!readRepoFile('README.md').includes('obeys Do Not Track'))
+  assert.ok(readRepoFile('AGENTS.md').includes('--consent-h'))
+  assert.ok(readRepoFile('.env.example').includes('only after the visitor selects "Yes"'))
 })
 
 test('no component uses the wide prop of the step frame', () => {

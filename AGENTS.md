@@ -44,7 +44,7 @@ kill %1
 
 ## Architecture
 
-**SplitBill** is an AI-powered bill splitting application built with Nuxt 4 (Vue 3 Composition API, SSR enabled). The UI uses shadcn-vue (`reka-nova`) on Reka UI with Tailwind CSS 4. Zod validates the data. Umami (cookie-free) counts the visits.
+**SplitBill** is an AI-powered bill splitting application built with Nuxt 4 (Vue 3 Composition API, SSR enabled). The UI uses shadcn-vue (`reka-nova`) on Reka UI with Tailwind CSS 4. Zod validates the data. Umami (cookie-free) counts a visit only after the visitor selects "Yes".
 
 ### Wizard and steps
 
@@ -58,7 +58,12 @@ kill %1
 ### State
 
 - `src/app.vue` creates the bill with `createBillState()` (`src/composables/useBill.ts`) and provides it. Components read it with `useBill()`. There is no external store. The state is in `app.vue`, so a change of route keeps the bill.
-- The bill is only in memory. There are no user accounts and no database. The stored values are `localStorage["umami.disabled"]`, only for "Off", and `localStorage["splitbill.theme"]`, only for Light or Dark.
+- The bill is only in memory. There are no user accounts and no database. `localStorage` holds the stored values:
+  - `splitbill.consent`, only with the value `yes` for "Yes"
+  - `umami.disabled`, with the value `1` for "No"
+  - `splitbill.theme`, only for Light or Dark
+- `umami.disabled` has priority over `splitbill.consent`. Each answer writes its own key first, and then removes the other key. The tracker and the earlier releases obey `umami.disabled` too.
+- `createAnalytics` (`src/utils/analytics.ts`) has four states: `ask`, `yes`, `no`, and `blocked`. The bar, the switch, and the plugin share the state through `useVisitStats()` (`src/composables/useVisitStats.ts`).
 - `ItemAssignments` is `Record<number, Record<number, number>>`: item index, then person index, then weight. Reindex it when you remove a person or a line.
 - The pure rules are in `src/utils/`, and each file has a `node:test` file.
 
@@ -109,6 +114,18 @@ The server side (`POST /api/parse`, routed by `src/server/api/parse/index.post.t
 - Keeps the main action in the bottom area. On phones it is sticky while not typing and while the window height is above 480 px. While typing, or at heights of 480 px or less, the controls scroll normally.
 - At 1,024 px and above, the main action follows the content in the content column. It is sticky at the window bottom only when the page is longer than the window. On Results, `bottom="aside"` puts it at the top of the summary column.
 - On a step change, it scrolls to the top and focuses the heading. It keeps the safe area and measured scroll padding, and announces polite messages.
+- While the consent bar shows, the bottom area sticks at `var(--consent-h, 0px)` above the window bottom. The scroll padding and the maximum height of the live totals on Assign also use this value.
+- Shows a small "Privacy" link after the content, on each step except Photo. The notice of Photo has its own link.
+
+**Consent Bar** (`src/components/ConsentBar.vue`):
+
+- `src/app.vue` shows it after the page, only with a website id and only in the state `ask`. The server renders no bar. The error page has no bar.
+- It is sticky at the window bottom, in the page flow. It is `static` in these cases:
+  - on Start and Privacy, in a window of `30rem` (480 px) or less
+  - on a step, in a window of `40rem` (640 px) or less
+  - while the visitor types (`useTyping()`)
+- It publishes its height as `--consent-h` on `<html>`. The value is `0px` when the bar is `static`. With no bar, the property is absent.
+- It must not cover a control. Both buttons look the same, and the bar takes no focus when it shows.
 
 **Photo Viewer** (`src/components/Bill/PhotoThumb.vue`):
 
@@ -141,7 +158,10 @@ The server side (`POST /api/parse`, routed by `src/server/api/parse/index.post.t
 - The events are a typed union in `src/utils/analytics-events.ts`. The data holds only fixed values and ranges.
 - Never send a name, an item, an amount, or a file name to Umami.
 - A new event also changes `src/pages/privacy.vue` and `e2e/privacy.spec.ts`.
-- `src/plugins/analytics.client.ts` loads the tracker after hydration, only when the website id is set. The tracker is a local copy in `public/scripts/umami.js`.
+- `src/plugins/analytics.client.ts` loads the tracker after hydration, only when the website id is set and the state is `yes`. The tracker is a local copy in `public/scripts/umami.js`. After a failed load, the next "Yes" tries again.
+- Send nothing before "Yes", and do not load the tracker before "Yes". `createAnalytics` is the one gate for all sends.
+- Before the answer, the first 20 events and the filtered campaign tags wait in memory. "Yes" sends them, and "No" deletes them.
+- The app does not read Do Not Track or Global Privacy Control, because it asks the visitor. Do not add the attribute `data-do-not-track` to the tracker.
 
 ### Deployment
 
@@ -178,6 +198,8 @@ UMAMI_WEBSITE_ID=your_id                    # Build-time default of runtimeConfi
 
 - A test or a script that opens the app must stub `/api/parse`. The server calls OpenRouter also with a dummy key. No test calls OpenRouter, Umami, or `splitbill.wandana.dev`.
 - Browser tests use roles and visible names. The only `data-testid` values are `paper`, `bottom-area`, and `amounts`.
+- `playwright.config.ts` stores the answer "no" for each browser test, so the bar does not show. A test about the consent selects another start with `test.use({ storageState: NO_ANSWER })` or `ANSWERED_YES`, from `e2e/consent-state.ts`.
+- The bar and each step have a link "Privacy". Start the locator at `main` or at the region of the bar, so that it finds one link.
 - `src/deploy-config.test.ts` does string checks on the deploy files. When you change a file that it checks, change the test too.
 - `src/server/utils/parse-handler.test.ts` runs the full handler with a stubbed `fetch`.
 - Tests read `AGENTS.md` and `README.md`. Both files must contain "Step 1 of 4", "Step 1 of 5", "1,024 px", and the `COMPLETION_MODEL` value of `.env.example`.

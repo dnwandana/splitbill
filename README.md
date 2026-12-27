@@ -170,9 +170,10 @@ For production deployments with HTTPS:
    - the photo rotation
    - the share sheet
    - the phone keyboard with the bottom area
+   - the consent bar with the bottom area, before an answer
    - a screen reader
 
-**Rollback:** promote the last deployment in Vercel. There is no stored data on the server to change. An old version ignores a `splitbill.theme` value that stays in the browser.
+**Rollback:** promote the last deployment in Vercel. There is no stored data on the server to change. An old version ignores the values `splitbill.theme` and `splitbill.consent` that stay in the browser. It uses `umami.disabled`, so it does not count a visitor who selected "No". It does not ask, so it counts a visitor who gave no answer, unless the browser sends Do Not Track or Global Privacy Control.
 
 Vercel accepts a request body of 4.5 MB. The smaller photo from the browser stays below this limit.
 
@@ -244,13 +245,14 @@ src/
 ├── error.vue                        # Error page
 ├── pages/
 │   ├── index.vue                    # Shows the page of the current step
-│   └── privacy.vue                  # Privacy page with the off switch and the theme control
+│   └── privacy.vue                  # Privacy page with the switch and the theme control
 ├── components/
 │   ├── Bill/                        # One page for each step, and the parts of the pages
 │   ├── Person/Amounts.vue           # Live amount of each person on Assign
 │   ├── Receipt/Paper.vue            # The paper receipt
 │   ├── StepShell.vue                # Frame of a step: Back, step number, title, bottom area
 │   ├── ConfirmDialog.vue            # Yes or no question
+│   ├── ConsentBar.vue               # Asks before the app counts the visit
 │   ├── CountSwitch.vue              # "Count my visits" switch
 │   ├── ThemeSelect.vue              # "Color theme" select
 │   ├── Icon/                        # Inline SVG icons
@@ -260,9 +262,10 @@ src/
 │   ├── useStep.ts                   # The step in the URL, and the leave warning
 │   ├── receiptParse.ts              # Parse that can stop, try again, and time out
 │   ├── useTheme.ts                  # Color theme of the visit, and its storage
-│   └── useVisitStats.ts             # Access to the statistics of the visit
+│   ├── useTyping.ts                 # True while a text field of a step has the focus
+│   └── useVisitStats.ts             # The answer about the statistics, for the bar and the switch
 ├── plugins/
-│   ├── analytics.client.ts          # Loads the Umami tracker after hydration
+│   ├── analytics.client.ts          # Loads the Umami tracker after "Yes"
 │   └── theme.client.ts              # Follows a theme change in another tab
 ├── assets/
 │   ├── main.css                     # Tailwind CSS and the theme import
@@ -312,8 +315,8 @@ scripts/                             # Dependency check and smoke check
 - **The bill.** The bill is only in the memory of the open browser tab. There is no database and no account. A reload or a close of the tab removes the bill.
 - **The photo.** The browser makes the photo smaller and removes the location data. The photo then goes through the SplitBill server to OpenRouter, and to the company that runs the AI model. The server sends `zdr: true` and `data_collection: 'deny'`, to request zero data retention. The deployment account must also exclude Safety Retention endpoints. SplitBill does not store the photo.
 - **The names.** The names never leave the browser, except when you share the result. The items and the amounts come from the photo, so the AI model sees them.
-- **Statistics.** Umami counts visits without cookies. It gets no names, items, amounts, or file names. There is an off switch on `/privacy`. The app also obeys Do Not Track and Global Privacy Control.
-- **Stored values.** The two stored values are in `localStorage`: `umami.disabled`, only for "Off", and `splitbill.theme`, only for Light or Dark.
+- **Statistics.** SplitBill asks first. Umami counts a visit only after the visitor selects "Yes", without cookies. "Yes" also sends the data of this visit from before the answer. Umami gets no names, items, amounts, or file names. The switch on `/privacy` changes the answer. When the browser blocks the storage, there is no switch, and Umami gets nothing. The app does not read Do Not Track or Global Privacy Control, because it asks.
+- **Stored values.** The stored values are in `localStorage`: `splitbill.consent`, only for "Yes", `umami.disabled`, only for "No", and `splitbill.theme`, only for Light or Dark. If the browser holds both answers, `umami.disabled` has priority.
 - **Fonts.** `@nuxt/fonts` serves the web fonts from the site itself. The page makes no third-party font request. The build downloads the font files, so `npm run build` needs network access.
 
 The page `/privacy` gives the full list of the data that Umami gets.
@@ -342,7 +345,7 @@ npx playwright install chromium
 
 ### Browser tests and fixture tour
 
-The browser tests run in two projects: `phone` at 360 × 740 and `desktop` at 1280 × 800. They stub `/api/parse`, Umami, and every host except the app, so no test calls OpenRouter or a production service.
+The browser tests run in two projects: `phone` at 360 × 740 and `desktop` at 1280 × 800. They stub `/api/parse`, Umami, and every host except the app, so no test calls OpenRouter or a production service. Each test starts with the stored answer "No", except the tests about the consent.
 
 The fixture tour captures all six views (landing, photo, people, review, assign, results) as test attachments in both projects. It checks that no page scrolls sideways at 740 × 360, 768 px, 1023 px, 1024 px, and the project width below and above the 1,024 px breakpoint. It also checks that both guides describe the two step counts and the breakpoint.
 
